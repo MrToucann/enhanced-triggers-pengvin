@@ -1,0 +1,28 @@
+[workspace]
+
+[package]
+name = "enhanced-triggers"
+version = "0.3.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+[lib]
+name = "enhanced_triggers"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+# Tests only: a plain file or pipe stands in for the pad.
+fakepad = []
+
+[dependencies]
+pengvin-mod = { path = "../../crates/pengvin-mod" }
+libc = "0.2"
+tracing = { version = "0.1", features = ["release_max_level_info"] }
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }
+
+[profile.release]
+opt-level = 3
+strip = true
+lto = true
+codegen-units = 1

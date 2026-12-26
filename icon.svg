@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#141824"/>
+      <stop offset="100%" stop-color="#1f2940"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#f472b6"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="24" fill="url(#bg)"/>
+  <!-- Trigger resistance arcs -->
+  <path d="M 28 36 C 28 24, 48 24, 52 34" fill="none" stroke="#38bdf8" stroke-width="5" stroke-linecap="round"/>
+  <path d="M 76 34 C 80 24, 100 24, 100 36" fill="none" stroke="#f472b6" stroke-width="5" stroke-linecap="round"/>
+  <!-- Controller silhouette -->
+  <path d="M 32 46 C 22 46, 16 56, 14 78 C 12 94, 18 102, 26 102 C 32 102, 37 94, 42 84 L 86 84 C 91 94, 96 102, 102 102 C 110 102, 116 94, 114 78 C 112 56, 106 46, 96 46 Z" fill="#e2e8f0" stroke="#0f172a" stroke-width="3"/>
+  <!-- Lightbar strip -->
+  <rect x="46" y="48" width="36" height="6" rx="3" fill="url(#accent)"/>
+  <!-- Touchpad -->
+  <rect x="48" y="57" width="32" height="16" rx="4" fill="#1e293b"/>
+  <!-- D-pad & face buttons -->
+  <path d="M 30 62 h 6 v -6 h 4 v 6 h 6 v 4 h -6 v 6 h -4 v -6 h -6 z" fill="#334155"/>
+  <circle cx="94" cy="59" r="3.2" fill="#38bdf8"/>
+  <circle cx="94" cy="71" r="3.2" fill="#f472b6"/>
+  <circle cx="88" cy="65" r="3.2" fill="#a78bfa"/>
+  <circle cx="100" cy="65" r="3.2" fill="#fb7185"/>
+  <!-- Sticks -->
+  <circle cx="48" cy="78" r="6" fill="#334155" stroke="#94a3b8" stroke-width="2"/>
+  <circle cx="80" cy="78" r="6" fill="#334155" stroke="#94a3b8" stroke-width="2"/>
+</svg>
