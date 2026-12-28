@@ -107,6 +107,8 @@ const EMPTY_AFTER: u64 = 1000;
 static STARTING: AtomicU32 = AtomicU32::new(0);
 static HASH: AtomicU32 = AtomicU32::new(0);
 static GROUP: AtomicU32 = AtomicU32::new(0);
+/// Whether the title's latest R2 effect is `Trigger::Weapon` (lock-free mirror of `TITLES[1]`).
+static R2_WEAPON: AtomicBool = AtomicBool::new(false);
 
 fn read<T: Copy>(at: usize) -> Option<T> {
     crate::loader::peek(at)
@@ -139,8 +141,11 @@ fn note(list: usize) -> bool {
             let mut titles = TITLES.lock().unwrap_or_else(|e| e.into_inner());
             if titles[slot] != Some(effect) {
                 // Since when, before anybody can see that it is.
-                if slot == 1 && effect == Trigger::Off {
-                    R2_OFF_AT.store(unsafe { GetTickCount64() }, Relaxed);
+                if slot == 1 {
+                    if effect == Trigger::Off {
+                        R2_OFF_AT.store(unsafe { GetTickCount64() }, Relaxed);
+                    }
+                    R2_WEAPON.store(matches!(effect, Trigger::Weapon { .. }), Release);
                 }
                 titles[slot] = Some(effect);
                 any = true;
@@ -247,6 +252,7 @@ unsafe extern "win64" fn weapon(out: *mut u32, held: usize) -> u32 {
             unsafe { std::mem::transmute::<usize, unsafe extern "win64" fn(u32) -> u32>(BASE.load(Relaxed) + GROUP_OF)(hash) }
         };
         GROUP.store(group, Relaxed);
+        crate::out::title_changed();
         tracing::info!("weapon: {hash:#010x} {} ({group:#010x})", group_name(group));
     }
     done
@@ -409,6 +415,11 @@ pub(crate) fn group() -> u32 {
 /// The weapon in hand: its hash, and whether it is a gun.
 pub(crate) fn gun() -> (u32, bool) {
     (HASH.load(Relaxed), trigger::weapon_profile(GROUP.load(Relaxed)).is_some())
+}
+
+/// Whether the title currently requests a `Trigger::Weapon` pull on R2 for a gun.
+pub(crate) fn weapon_pull_active() -> bool {
+    R2_WEAPON.load(Acquire) && trigger::weapon_profile(GROUP.load(Relaxed)).is_some()
 }
 
 /// Everything but what the pad tells; `pulls` is how far L2 and R2 are pressed.

@@ -570,13 +570,63 @@ fn give(pad: &mut pv::Pad, put: u32, kept: u32, open: bool) -> u32 {
     host_bits(kept & !put)
 }
 
+/// Maximum R2 value (0.0..=1.0) held back before the DualSense `0x25` Weapon bump
+/// breaks; at or above this (fully bottomed out), always pass R2 through as a fail-safe.
+const GATE_FAILSAFE: f32 = 0.95;
+
+/// Holds `pad.right_trigger` at `0.0` while a gun's DualSense `0x25` Weapon effect is
+/// active on R2 (`kind == 2`) and the hardware status reports the trigger has not yet
+/// broken past the resistance bump (`status < 2`: 0 = before wall, 1 = against wall,
+/// 2 = past bump).
+///
+/// Fail-open: leaves `pad.right_trigger` untouched when `plays` is stale/missing,
+/// `kind != 2`, R2 is injected by a touchpad swipe, another controller is pulling R2
+/// while the DualSense sits at rest (`ds_r2 <= 5 && pad.right_trigger >= 0.25`), or
+/// R2 is bottomed out (`>= 0.95`).
+fn gate_weapon_trigger(
+    pad: &mut pv::Pad,
+    put: u32,
+    r2_weapon: bool,
+    ds_r2: u8,
+    plays: Option<[(u8, u8); 2]>,
+) -> bool {
+    if !r2_weapon || put & R2 != 0 || pad.right_trigger <= 0.0 || pad.right_trigger >= GATE_FAILSAFE {
+        return false;
+    }
+    // DualSense untouched at rest while another controller (e.g. Xbox pad) pulls RT.
+    if ds_r2 <= 5 && pad.right_trigger >= 0.25 {
+        return false;
+    }
+    if let Some([_, (2, status)]) = plays && status < 2 {
+        pad.right_trigger = 0.0;
+        return true;
+    }
+    false
+}
+
 /// For the host's gamepad listener. Only while the mod reads a pad itself: the menu else takes
 /// its buttons from the host's state, which must not lose them.
 pub(crate) fn on_gamepad(pad: &mut pv::Pad) -> u32 {
     if unsafe { GetTickCount64() }.saturating_sub(SEEN.load(Relaxed)) >= 500 {
         return 0;
     }
-    give(pad, SWIPE_PUT.load(Relaxed), KEPT.load(Relaxed), OPEN.load(Relaxed))
+    let put = SWIPE_PUT.load(Relaxed);
+    let r2_weapon = crate::title::weapon_pull_active() && crate::out::r2_is_weapon();
+    let before = pad.right_trigger;
+    let ds_r2 = for_triggers().1[1];
+    let state = plays(100);
+    if gate_weapon_trigger(pad, put, r2_weapon, ds_r2, state) {
+        static LOGGED: AtomicU32 = AtomicU32::new(0);
+        if before >= 0.30 && LOGGED.fetch_add(1, Relaxed) < 10 {
+            let (_, status) = state.map_or((0, 0), |p| p[1]);
+            tracing::info!(
+                "trigger gate: held R2 {:.2} before bump break (status={status}, weapon={:#010x})",
+                before,
+                crate::title::gun().0,
+            );
+        }
+    }
+    give(pad, put, KEPT.load(Relaxed), OPEN.load(Relaxed))
 }
 
 #[cfg(test)]
@@ -1038,5 +1088,35 @@ mod linux_tests {
         let kept = give(&mut pv::Pad::default(), 0, OPTIONS, true);
         assert_eq!(kept, host_bits(NAV | OPTIONS));
         assert_ne!(kept & pv::PAD_A, 0);
+    }
+
+    #[test]
+    fn weapon_trigger_gate_holds_r2_until_bump_breaks() {
+        // Before wall (status 0) and pushing against wall (status 1): R2 is held at 0.0.
+        for status in [0u8, 1] {
+            let mut pad = pv::Pad { right_trigger: 0.65, ..pv::Pad::default() };
+            assert!(gate_weapon_trigger(&mut pad, 0, true, 165, Some([(1, 1), (2, status)])));
+            assert_eq!(pad.right_trigger, 0.0, "status {status} should hold R2");
+        }
+        // Broken over the bump (status 2): R2 passes through immediately.
+        let mut pad = pv::Pad { right_trigger: 0.72, ..pv::Pad::default() };
+        assert!(!gate_weapon_trigger(&mut pad, 0, true, 184, Some([(1, 1), (2, 2)])));
+        assert_eq!(pad.right_trigger, 0.72);
+        // Fail-open cases: vibration (kind 3), off (kind 0), stale/None plays, not a weapon,
+        // swipe-injected R2, another pad pulling RT while DualSense sits at rest (ds_r2 <= 5),
+        // or bottomed-out fail-safe (>= 0.95).
+        for (rt, put, weapon, ds_r2, plays) in [
+            (0.65, 0, true, 165, Some([(1, 1), (3, 1)])),
+            (0.65, 0, true, 165, Some([(0, 0), (0, 0)])),
+            (0.65, 0, true, 165, None),
+            (0.65, 0, false, 165, Some([(1, 1), (2, 1)])),
+            (0.65, R2, true, 165, Some([(1, 1), (2, 1)])),
+            (0.65, 0, true, 0, Some([(1, 1), (2, 0)])),
+            (0.96, 0, true, 245, Some([(1, 1), (2, 1)])),
+        ] {
+            let mut pad = pv::Pad { right_trigger: rt, ..pv::Pad::default() };
+            assert!(!gate_weapon_trigger(&mut pad, put, weapon, ds_r2, plays));
+            assert_eq!(pad.right_trigger, rt);
+        }
     }
 }

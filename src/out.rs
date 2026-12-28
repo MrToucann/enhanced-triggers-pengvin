@@ -902,7 +902,18 @@ impl Out {
         }
         self.listen(by);
         let want = self.wanted(by.want);
-        let to: [Bytes; 2] = std::array::from_fn(|i| want[i].unwrap_or(self.asked[i]));
+        // On Linux (`self.silent`), no host HID report is intercepted so `self.asked` is
+        // never populated; when `want[i]` is `None` ("unchanged" / game's own), forward
+        // the title's decoded trigger effect instead of dropping back to `FREE`.
+        let to: [Bytes; 2] = std::array::from_fn(|i| {
+            want[i].unwrap_or_else(|| {
+                if self.silent {
+                    by.now.titles[i].map_or(FREE, crate::trigger::encode)
+                } else {
+                    self.asked[i]
+                }
+            })
+        });
         let blink = self.blinking(by);
         let light = self.light_due(blink);
         let triggers = (0..2).any(|i| self.has[i].unwrap_or(FREE) != to[i]);
@@ -914,8 +925,9 @@ impl Out {
             return None;
         }
         // The layer is given a moment: it mostly has the same news to tell. Not
-        // while a car starts: its second click has to be there in time.
-        let hurry = by.now.starting.is_some() || self.word.gone || haptics;
+        // while a car starts: its second click has to be there in time; and not on
+        // Linux (`self.silent`), where no host report is intercepted.
+        let hurry = self.silent || by.now.starting.is_some() || self.word.gone || haptics;
         if !hurry && by.at.saturating_duration_since(*self.late.get_or_insert(by.at)) < Duration::from_millis(10) {
             return None;
         }
@@ -928,6 +940,7 @@ impl Out {
         let mut r = if triggers {
             let gone = self.has.map(|h| h == Some(GONE));
             self.has = to.map(Some);
+            R2_IS_WEAPON.store(to[1][0] == 0x25, Release);
             self.word.vain = std::array::from_fn(|i| if self.word.gone { self.word.vain[i] + u8::from(gone[i]) } else { 0 });
             (self.word.put, self.word.heard, self.word.gone) = (Some(by.at), [false; 2], false);
             self.again(to, true, light)
@@ -1037,6 +1050,7 @@ impl Out {
     /// The pad has the farewell.
     fn said_bye(&mut self) {
         self.has = self.has.map(|h| h.map(|_| FREE));
+        R2_IS_WEAPON.store(false, Release);
         (self.shown, self.redo) = (self.theirs.or(self.shown), false);
         (self.blink, self.alert, self.waits) = (None, None, false);
         (self.leds, self.shut) = (None, false);
@@ -1093,6 +1107,7 @@ impl Out {
         if self.own != 0 {
             self.old.push(self.own);
         }
+        R2_IS_WEAPON.store(false, Release);
         // The light bar's colours stay: the layer's comes back on the next handle, and ours
         // is due again on it.
         self.redo |= self.shown.is_some() && self.shown != self.theirs;
@@ -1146,6 +1161,7 @@ fn number(r: &mut [u8], seq: &mut u8) {
 impl Out {
     /// A pad was opened: nothing is known of it, and nothing is on it of ours.
     fn opened(&mut self, pid: u16, bluetooth: bool) {
+        R2_IS_WEAPON.store(false, Release);
         (self.own, self.pid, self.silent, self.last) = (1, pid, true, blank(bluetooth));
         (self.theirs, self.assumed, self.leds_theirs, self.dims) = (Some(DEFAULT_BAR), true, DEFAULT_LEDS, false);
         (self.asked, self.has, self.rumbling, self.hushed, self.shut) = ([FREE; 2], [None; 2], false, false, false);
@@ -1160,6 +1176,13 @@ impl Out {
 
 /// False while the host has the mod switched off.
 static ACTIVE: AtomicBool = AtomicBool::new(true);
+/// True while our latest report sent to the DualSense has a `0x25` Weapon effect on R2.
+static R2_IS_WEAPON: AtomicBool = AtomicBool::new(false);
+
+/// Whether the DualSense currently has a `0x25` Weapon effect from us on R2.
+pub(crate) fn r2_is_weapon() -> bool {
+    R2_IS_WEAPON.load(Acquire)
+}
 static WAKE: (Mutex<bool>, std::sync::Condvar) = (Mutex::new(false), std::sync::Condvar::new());
 static THREAD: Mutex<Option<std::thread::JoinHandle<()>>> = Mutex::new(None);
 
@@ -1331,5 +1354,33 @@ mod linux_tests {
         out.has = [Some([0x21; 11]); 2];
         let r = out.farewell().unwrap();
         assert_eq!((&r[11..22], &r[22..33]), (&FREE[..], &FREE[..]));
+    }
+
+    #[test]
+    fn silent_linux_pad_sends_immediately_and_tracks_r2_weapon() {
+        let mut out = Out::new();
+        out.opened(0x0ce6, false);
+        assert!(!r2_is_weapon());
+        let weapon = crate::trigger::encode(crate::trigger::Trigger::Weapon { start: 3, end: 7, strength: 5 });
+        let mut by = By::live(Instant::now());
+        by.want = [Some(FREE), Some(weapon)];
+        // First call with no 10ms wait returns a report immediately on Linux (`self.silent`).
+        let r = out.due(&by).expect("silent pad must not wait 10ms");
+        assert_eq!(&r[11..22], &weapon[..]);
+        assert!(r2_is_weapon());
+        // Switching R2 to Vibration clears `r2_is_weapon()`.
+        let vib = crate::trigger::encode(crate::trigger::Trigger::Vibration { position: 0, amplitude: 6, frequency: 10 });
+        by.want = [Some(FREE), Some(vib)];
+        let r = out.due(&by).expect("vibration switch must also send immediately");
+        assert_eq!(&r[11..22], &vib[..]);
+        assert!(!r2_is_weapon());
+        // "Unchanged" / `Style::Game` (`want[i] == None`) forwards the title's own effect on Linux.
+        let title_pull = crate::trigger::Trigger::Weapon { start: 2, end: 6, strength: 3 };
+        let title_bytes = crate::trigger::encode(title_pull);
+        by.now.titles = [None, Some(title_pull)];
+        by.want = [None, None];
+        let r = out.due(&by).expect("unchanged mode must forward title's own trigger");
+        assert_eq!(&r[11..22], &title_bytes[..]);
+        assert!(r2_is_weapon());
     }
 }
