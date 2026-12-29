@@ -154,6 +154,7 @@ pub(crate) mod tests {
 
     #[test]
     fn a_roof_hides_him_and_a_palm_does_not() {
+        let _test_lock = crate::test_lock();
         let api = crate::vh::fake::game(Box::new(title));
         crate::title::as_if(false, (0, 0), [None; 2]);
         let mut cover = Cover::NEW;

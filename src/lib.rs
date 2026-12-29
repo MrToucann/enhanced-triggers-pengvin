@@ -45,6 +45,13 @@ mod update;
 mod vh;
 mod watch;
 
+/// Serializes unit tests that share global static state (settings, cost, mock natives, pad).
+#[cfg(test)]
+pub(crate) fn test_lock() -> std::sync::MutexGuard<'static, ()> {
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    LOCK.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 /// Tests only: how much memory this program has in use, by its allocations.
 #[cfg(test)]
 pub(crate) mod heap {
@@ -286,14 +293,11 @@ impl NativeMod for EnhancedTriggersMod {
     }
 
     fn on_key(&self, vk: u8, down: bool, repeats: u16, _modifiers: u8) -> bool {
-        let key = u32::from(vk);
-        if key == inputs::key().1 {
-            if down && repeats == 0 {
-                TOGGLE.store(true, Relaxed);
-            }
+        let id = ENABLED.load(Relaxed);
+        if id != 0 && !self.host.config().get_bool(id as ConfigId) {
             return false;
         }
-        menu::key(key, down && repeats > 0, !down);
+        menu::key(u32::from(vk), down && repeats > 0, !down);
         false
     }
 

@@ -70,6 +70,12 @@ pub(crate) fn layer_reads(ms: u64) -> bool {
     unsafe { GetTickCount64() }.saturating_sub(LAYER_AT.load(Relaxed)) < ms
 }
 
+/// Any PlayStation pad report (layer or direct hidraw) was seen within `ms`.
+pub(crate) fn seen_within(ms: u64) -> bool {
+    let at = SEEN.load(Relaxed);
+    at != 0 && crate::os::tick_ms().saturating_sub(at) < ms
+}
+
 /// How far L2 and R2 are pressed was read from the pad within `ms` (by the layer's
 /// reads or the mod's own): else what [`for_triggers`] tells is old.
 pub(crate) fn pulls_fresh(ms: u64) -> bool {
@@ -92,7 +98,9 @@ pub(crate) fn own_report(pid: u16, report: &mut [u8]) {
         edges.last = read_buttons_of(pid, report).unwrap_or(0);
         edges.hold_back = 0;
     }
-    on_report(pid, report, &mut edges, true, 0);
+    // Pass non-zero `layer` (1) on PengVIn so pad-button swipes populate `SWIPE_PUT`,
+    // which `pad::on_gamepad` injects into the host's `Pad`.
+    on_report(pid, report, &mut edges, true, 1);
 }
 
 /// One pad's buttons turned into presses, the combination included.
@@ -637,6 +645,7 @@ mod tests {
 
     #[test]
     fn the_combination_opens_and_its_press_is_kept_back() {
+        let _test_lock = crate::test_lock();
         let mut e = Edges::default();
         assert_eq!(e.step(LEFT, false, C), (LEFT, 0), "left alone is the game's");
         assert_eq!(e.step(LEFT | R1, false, C), (R1, 0), "left first, then R1: not the combination");
@@ -720,6 +729,7 @@ mod tests {
 
     #[test]
     fn an_xbox_pad_is_asked_about_every_frame() {
+        let _test_lock = crate::test_lock();
         let mut r = Run::new(Hook::AtOnce);
         assert_eq!(r.frame(None, xbox(RB)), (0, 0, false), "held as it is found: no press");
         assert_eq!(r.frame(None, xbox(RB)), (0, R1, false));
@@ -748,6 +758,7 @@ mod tests {
 
     #[test]
     fn without_a_pad_it_is_looked_for_once_a_second() {
+        let _test_lock = crate::test_lock();
         for hook in HOOKS {
             let mut r = Run::new(hook);
             let (asked, pressed) = r.frames(1000, None, None);
@@ -764,6 +775,7 @@ mod tests {
     /// As observed in game: the mod reads the DualSense itself, and VISE 0.9.7 detects no pad.
     #[test]
     fn beside_a_playstation_pad_none_is_seldom_looked_for() {
+        let _test_lock = crate::test_lock();
         for hook in HOOKS {
             let mut r = Run::new(hook);
             r.frames(200, own(0), None);
@@ -779,6 +791,7 @@ mod tests {
     /// The DualSense as VISE sees it through SDL, a frame behind its own reports.
     #[test]
     fn a_playstation_pad_told_by_its_reports_is_not_told_again() {
+        let _test_lock = crate::test_lock();
         for (hook, beside) in HOOKS.into_iter().flat_map(|h| [(h, false), (h, true)]) {
             let mut r = Run::new(hook);
             if beside {
@@ -808,6 +821,7 @@ mod tests {
 
     #[test]
     fn what_the_menu_keeps_is_kept_where_vicehook_has_a_pad() {
+        let _test_lock = crate::test_lock();
         let kept = Some(Own { held: B, kept: B, shown: B });
         for hook in HOOKS {
             let mut r = Run::new(hook);
@@ -823,6 +837,7 @@ mod tests {
 
     #[test]
     fn its_reports_stopped_vicehook_is_asked_again() {
+        let _test_lock = crate::test_lock();
         for hook in HOOKS {
             for beside in [false, true] {
                 let mut r = Run::new(hook);
@@ -841,6 +856,7 @@ mod tests {
 
     #[test]
     fn another_pad_beside_a_playstation_one_works_the_menu() {
+        let _test_lock = crate::test_lock();
         for hook in HOOKS {
             let mut r = Run::new(hook);
             r.frames(100, own(0), xbox(0));
@@ -878,6 +894,7 @@ mod tests {
     /// Through [`poll`] itself, with a ViceHook that counts.
     #[test]
     fn poll_leaves_vicehook_alone_while_the_reports_come() {
+        let _test_lock = crate::test_lock();
         static ASKED: AtomicU32 = AtomicU32::new(0);
         unsafe extern "C" fn counts(pad: *mut Pad) -> i32 {
             ASKED.fetch_add(1, Relaxed);
@@ -925,6 +942,7 @@ mod tests {
     /// the triggers are neither.
     #[test]
     fn all_buttons_are_kept_while_the_menu_waits_for_one() {
+        let _test_lock = crate::test_lock();
         crate::swipe::forget_fingers();
         crate::settings::reset();
         set(true, C);
@@ -957,6 +975,7 @@ mod tests {
 
     #[test]
     fn a_swipes_buttons_are_put_in() {
+        let _test_lock = crate::test_lock();
         for (id, len, at) in [(0x01u8, 64usize, 8usize), (0x31, 78, 9)] {
             let mut empty = vec![0u8; len];
             (empty[0], empty[at]) = (id, 8);
@@ -981,6 +1000,7 @@ mod tests {
     /// mod's own menu sees nothing of it, the triggers see L1.
     #[test]
     fn a_swipe_goes_to_the_game_only() {
+        let _test_lock = crate::test_lock();
         crate::swipe::forget_fingers();
         crate::settings::reset();
         crate::settings::read_for_tests("swipe_up = L1\r\n");
@@ -1015,6 +1035,7 @@ mod tests {
 
     #[test]
     fn dualsense_reports_are_read_and_cleaned() {
+        let _test_lock = crate::test_lock();
         set(true, C);
         for (id, len, at) in [(0x01u8, 64usize, 8usize), (0x31, 78, 9)] {
             let mut r = vec![0xAAu8; len];
@@ -1062,6 +1083,7 @@ mod linux_tests {
 
     #[test]
     fn usb_and_bluetooth_input_reports_are_read() {
+        let _test_lock = crate::test_lock();
         for (id, length, at) in [(0x01u8, 64usize, 8usize), (0x31, 78, 9)] {
             let mut r = vec![0u8; length];
             r[0] = id;
@@ -1082,6 +1104,7 @@ mod linux_tests {
 
     #[test]
     fn swipes_are_put_into_the_hosts_pad_and_menu_buttons_kept() {
+        let _test_lock = crate::test_lock();
         let mut pad = pv::Pad::default();
         assert_eq!(give(&mut pad, RIGHT | R1 | R2, 0, false), 0);
         assert_eq!((pad.buttons, pad.right_trigger, pad.left_trigger), (pv::PAD_DPAD_RIGHT | pv::PAD_RIGHT_SHOULDER, 1.0, 0.0));
@@ -1092,6 +1115,7 @@ mod linux_tests {
 
     #[test]
     fn weapon_trigger_gate_holds_r2_until_bump_breaks() {
+        let _test_lock = crate::test_lock();
         // Before wall (status 0) and pushing against wall (status 1): R2 is held at 0.0.
         for status in [0u8, 1] {
             let mut pad = pv::Pad { right_trigger: 0.65, ..pv::Pad::default() };

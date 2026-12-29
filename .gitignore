@@ -2,3 +2,5 @@
 *.so
 *.log
 *.ini
+
+shot_*.txt

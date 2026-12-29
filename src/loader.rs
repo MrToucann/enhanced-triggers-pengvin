@@ -76,8 +76,14 @@ pub(crate) fn region(addr: usize) -> Option<(usize, usize)> {
     Some(found)
 }
 
-/// The size of the mapped image at `base`, from its header (0: none).
+/// The size of the mapped image at `base`, from the host when available or from its header (0: none).
 pub(crate) fn image_size(base: usize) -> usize {
+    if let Some(host) = crate::vh::host() {
+        let size = host.title_image_size() as usize;
+        if size > 0 {
+            return size;
+        }
+    }
     // SAFETY: each read is checked first.
     unsafe {
         if !readable(base, 0x40) || *(base as *const u16) != 0x5A4D {
@@ -248,6 +254,7 @@ mod tests {
 
     #[test]
     fn what_was_changed_goes_back_unless_changed_again() {
+        let _test_lock = crate::test_lock();
         // A slot, and a call in code: changed, then put back.
         let slot: &'static mut usize = Box::leak(Box::new(0x1111));
         let at = slot as *mut usize as usize;
@@ -278,6 +285,7 @@ mod known_tests {
 
     #[test]
     fn a_region_asked_about_is_known_for_a_while() {
+        let _test_lock = crate::test_lock();
         let data = Box::new([7u8; 64]);
         let at = data.as_ptr() as usize;
         let before = crate::cost::CHECKS.load(Relaxed);
@@ -296,6 +304,7 @@ mod peek_tests {
 
     #[test]
     fn peek_reads_what_is_there_and_nothing_where_nothing_is() {
+        let _test_lock = crate::test_lock();
         let data = Box::new(0x1122_3344_5566_7788u64);
         assert_eq!(peek::<u64>(&*data as *const u64 as usize), Some(0x1122_3344_5566_7788));
         assert_eq!(peek::<u32>(0x10), None);

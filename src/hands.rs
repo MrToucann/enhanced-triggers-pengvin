@@ -172,6 +172,7 @@ mod tests {
 
     #[test]
     fn beside_each_other_r2_is_their_hands() {
+        let _test_lock = crate::test_lock();
         assert_eq!(step(false, true, true, 0.8, None), (true, false), "there before the pull");
         assert_eq!(step(false, true, true, 0.8, Some(200)), (true, false), "he slows down first");
         assert_eq!(step(false, true, false, 0.8, Some(400)), (true, true));
@@ -183,11 +184,13 @@ mod tests {
 
     #[test]
     fn a_step_aside_changes_nothing() {
+        let _test_lock = crate::test_lock();
         assert!(!step(false, true, true, 2.4, None).0 && step(true, true, true, 2.4, None).0 && !step(true, true, true, 3.1, None).0);
     }
 
     #[test]
     fn it_is_felt_as_long_as_it_was_just_seen() {
+        let _test_lock = crate::test_lock();
         let at = 100_000;
         assert_eq!(felt(at, 0, 0, false, 255), (false, false), "nobody beside him");
         assert_eq!(felt(at, at - 40, 0, false, 0), (true, false), "waits for the pull");
@@ -201,6 +204,7 @@ mod tests {
 
     #[test]
     fn two_beats_a_second() {
+        let _test_lock = crate::test_lock();
         let begun = (0..3000).filter(|&ms| beats(ms) && (ms == 0 || !beats(ms - 1))).collect::<Vec<_>>();
         assert_eq!(begun, [0, 280, 1000, 1280, 2000, 2280]);
     }

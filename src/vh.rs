@@ -264,6 +264,12 @@ mod shim {
         let _ = std::panic::catch_unwind(|| unsafe { by(hash, args, argc as i32, results) });
     }
     pub(super) unsafe extern "C" fn native_watch(id: u64, by: Watcher) -> i32 {
+        static REGISTERED: std::sync::Mutex<Vec<(u64, usize)>> = std::sync::Mutex::new(Vec::new());
+        let key = (id, by as usize);
+        let mut reg = REGISTERED.lock().unwrap_or_else(|e| e.into_inner());
+        if reg.contains(&key) {
+            return 1;
+        }
         let api = host().raw().native_watch;
         let desc = NativeWatchDesc {
             size: size_of::<NativeWatchDesc>() as u32,
@@ -273,7 +279,11 @@ mod shim {
             user: by as usize,
         };
         // SAFETY: the description is lent for the call only.
-        (unsafe { (api.watch)(api.ctx, &desc) } != 0) as i32
+        let ok = unsafe { (api.watch)(api.ctx, &desc) } != 0;
+        if ok {
+            reg.push(key);
+        }
+        i32::from(ok)
     }
 }
 

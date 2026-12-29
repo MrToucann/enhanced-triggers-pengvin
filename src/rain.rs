@@ -438,6 +438,7 @@ mod tests {
 
     #[test]
     fn it_rains_as_the_weathers_on_screen_have_it() {
+        let _test_lock = crate::test_lock();
         let image = Image::new([0.8, 0.4, 1.6]);
         let now = |first, next, way, over| {
             image.weather(first, next, way, over);
@@ -466,6 +467,7 @@ mod tests {
 
     #[test]
     fn what_is_asked_for_counts_before_the_weather() {
+        let _test_lock = crate::test_lock();
         let image = Image::new([0.8, 0.4, 1.0]);
         image.weather(17, -1, 0.0, NONE);
         for (asked, falls) in [(0.3, 0.3), (0.0, 0.0), (1.3, 1.0), (-1.0, 0.8), (f32::NAN, 0.8)] {
@@ -477,6 +479,7 @@ mod tests {
     /// The whole of it, with a game that answers.
     #[test]
     fn it_falls_where_he_is() {
+        let _test_lock = crate::test_lock();
         static UNDER: AtomicU64 = AtomicU64::new(0);
         static LOADS: AtomicU64 = AtomicU64::new(0);
         let api = crate::vh::fake::game(Box::new(|id, _| match id {
@@ -516,6 +519,7 @@ mod tests {
 
     #[test]
     fn the_sound_thread_gets_what_was_told() {
+        let _test_lock = crate::test_lock();
         let [rain, snows] = [crate::settings::haptics_rain(), crate::settings::haptics_snow()];
         for on in [On::Him, On::Open, On::Roof, On::Nothing] {
             tell([0.625, 0.25], on, 1.0);
@@ -530,6 +534,7 @@ mod tests {
     /// In from the open under a canopy, by car under a bridge, then snow: what the sound thread and the log hear of it.
     #[test]
     fn it_ends_under_a_roof_and_comes_back_after_it() {
+        let _test_lock = crate::test_lock();
         use crate::cover::tests::{ROOF, title};
         let api = crate::vh::fake::game(Box::new(|id, cells| match id {
             PLAYER_PED_ID => Some([7, 1]),
@@ -603,6 +608,7 @@ mod tests {
     /// Rain and snow in every vehicle the player can sit in: the values that the sound thread receives.
     #[test]
     fn it_falls_on_him_where_nothing_is_over_him() {
+        let _test_lock = crate::test_lock();
         use crate::cover::tests::{ROOF, title};
         use crate::top::tests::{OVER, SAYS, Thing};
         static MODEL: AtomicU64 = AtomicU64::new(0);
@@ -702,6 +708,7 @@ mod tests {
     /// Options for a closed and an open car: off, until it drives off, always; motorcycles and boats unaffected.
     #[test]
     fn a_car_has_the_rain_he_chose() {
+        let _test_lock = crate::test_lock();
         use crate::ride::Kind;
         use crate::settings::{self, HAPTICS_CLOSED, HAPTICS_OPEN};
         let mut now = Now::NEW;
@@ -744,6 +751,7 @@ mod tests {
 
     #[test]
     fn the_log_hears_of_it_at_times() {
+        let _test_lock = crate::test_lock();
         let mut told = Told { last: None, lines: 0 };
         let him = Is::Falls(On::Him);
         let steps = [(1000, Is::Dry, 0.0), (2000, him, 0.3), (6000, him, 0.3), (12_000, him, 0.5), (13_000, him, 0.6), (14_000, Is::Inside, 0.6), (17_000, him, 0.6), (18_000, Is::Inside, 0.6)];

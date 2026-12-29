@@ -807,7 +807,7 @@ fn waits(i: usize) -> Option<String> {
 fn in_vain(i: usize) -> Option<&'static str> {
     match settings::swipe(settings::swipe_of(i)?) {
         act if act.is_berserks() && !crate::fire::runs() => Some(crate::swipe::NO_BERSERK),
-        Act::Pad { .. } if crate::out::pad().0 != 0 && !pad::layer_reads(2000) => Some(NOT_PRESSED),
+        Act::Pad { .. } if crate::out::pad().0 != 0 && !pad::layer_reads(2000) && !pad::seen_within(2000) => Some(NOT_PRESSED),
         _ => None,
     }
 }
@@ -1145,7 +1145,7 @@ fn draw(menu: &mut Menu, api: &Api) {
         Some(p) => {
             let text = match p {
                 Problem::OtherBuild => "Not running: this is not game build 1.0.2.1,|the only one this mod knows.",
-                Problem::Failed => "Not running: see EnhancedTriggers.log|next to EnhancedTriggers.asi.",
+                Problem::Failed => "Not running: see EnhancedTriggers.log|in the mod's data folder.",
             };
             (lang::wrap(tr(text), 0.0), WARN)
         }
@@ -1312,6 +1312,7 @@ mod tests {
     /// Berserk's options are the last page, while that mod is there and says what it has.
     #[test]
     fn berserk_has_a_page_while_it_is_there() {
+        let _test_lock = crate::test_lock();
         use crate::berserk::tests::{ASKED, HAS, choose_it, options};
         use crate::fire::tests::lent;
         settings::reset();
@@ -1394,6 +1395,7 @@ mod tests {
     /// only one of these two switches can be on.
     #[test]
     fn a_switch_folds_away_what_is_under_it() {
+        let _test_lock = crate::test_lock();
         use crate::light::Flash::*;
         settings::reset();
         let api = crate::vh::fake::api();
@@ -1434,6 +1436,7 @@ mod tests {
 
     #[test]
     fn every_page_works_and_is_in_every_language() {
+        let _test_lock = crate::test_lock();
         let api = crate::vh::fake::api();
         let shot = || {
             crate::vh::fake::DRAWN.lock().unwrap().clear();
@@ -1539,6 +1542,7 @@ mod tests {
     /// A swipe is assigned whatever is pressed, on the pad or the keyboard.
     #[test]
     fn a_swipe_takes_what_is_pressed() {
+        let _test_lock = crate::test_lock();
         use crate::pad::{A, DOWN, L3, LEFT, R1, R3, RIGHT, UP, X};
         use crate::swipe::Dir;
         let api = crate::vh::fake::api();
@@ -1629,6 +1633,7 @@ mod tests {
 
     #[test]
     fn a_held_arrow_key_repeats_once() {
+        let _test_lock = crate::test_lock();
         let mut m = Menu { open: true, page: Page::Part(19), ..CLOSED };
         let t0 = Instant::now();
         let ms = |ms| t0 + Duration::from_millis(ms);
@@ -1654,6 +1659,7 @@ mod tests {
     /// kickdown tap cannot be enabled without the notch.
     #[test]
     fn what_does_not_go_together_and_what_does_nothing() {
+        let _test_lock = crate::test_lock();
         settings::reset();
         let row = |page: usize, i: usize| PARTS[page].1.iter().position(|r| *r == Row::Choice(i)).unwrap();
         let mut m = Menu { open: true, page: Page::Part(17), ..CLOSED };
@@ -1726,6 +1732,7 @@ mod tests {
     /// dimmed and indicate what they require. The light bar colours previously were not.
     #[test]
     fn a_colour_waits_for_its_effect() {
+        let _test_lock = crate::test_lock();
         let api = crate::vh::fake::api();
         settings::reset();
         { let mut m = MENU.lock().unwrap(); (m.open, m.said) = (true, ""); }
@@ -1828,6 +1835,7 @@ mod tests {
     /// A key or a combination that is off: said in the menu's language, and left out of the notice.
     #[test]
     fn off_opens_nothing() {
+        let _test_lock = crate::test_lock();
         let was = (inputs::key().0, inputs::pad().0);
         settings::reset();
         let all = || { let m = MENU.lock().unwrap(); (opened_by(), m.label(Row::Key).1, m.label(Row::Pad).1) };
@@ -1848,6 +1856,7 @@ mod tests {
     /// The menu is left open while the player is driving: changes are still written to the ini.
     #[test]
     fn a_change_is_saved_with_the_menu_open() {
+        let _test_lock = crate::test_lock();
         let api = crate::vh::fake::api();
         settings::reset();
         { let mut m = MENU.lock().unwrap(); m.act(Do::Toggle); m.page = Page::Part(18); m.sel = 0; }
@@ -1867,6 +1876,7 @@ mod tests {
 
     #[test]
     fn the_order_is_saved_as_a_whole_when_it_is_confirmed() {
+        let _test_lock = crate::test_lock();
         let api = crate::vh::fake::api();
         // What is drawn, also for the pictures.
         let shot = |m: &mut Menu, name: &str| {
@@ -1966,6 +1976,7 @@ mod tests {
 
     #[test]
     fn new_and_changed_are_marked_until_looked_at() {
+        let _test_lock = crate::test_lock();
         let api = crate::vh::fake::api();
         let shot = || {
             crate::vh::fake::DRAWN.lock().unwrap().clear();
@@ -2091,14 +2102,15 @@ mod tests {
         "Playing.",
         "No sound output of the controller found. It needs the USB cable.",
         "Your launcher plays the haptics itself: this mod stays silent.",
-        "The controller has two channels in Windows: set it to four (quadraphonic).",
-        "The controller's volume in Windows is low: turn it up for stronger haptics.",
+        "The controller has two channels: set it to four (quadraphonic) in your audio mixer.",
+        "The controller's system volume is low: turn it up for stronger haptics.",
     ];
     /// What they say in these tests.
     pub(super) static NOTE: Mutex<Option<&str>> = Mutex::new(None);
 
     #[test]
     fn the_haptics_switch_tells_how_they_are_doing() {
+        let _test_lock = crate::test_lock();
         let api = crate::vh::fake::api();
         // What is drawn, also for the pictures.
         let shot = |m: &mut Menu, name: &str| {

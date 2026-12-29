@@ -839,6 +839,7 @@ mod tests {
     #[test]
     #[ignore = "half a minute: before a release (--ignored)"]
     fn as_the_game_goes() {
+        let _test_lock = crate::test_lock();
         use std::time::{Duration, Instant};
         settings::reset();
         let api = crate::vh::fake::game(Box::new(|id, cells| WORLD.lock().unwrap().says(id, cells)));
@@ -968,6 +969,7 @@ mod tests {
 
     #[test]
     fn his_own_siren() {
+        let _test_lock = crate::test_lock();
         let of = |police, how, on_for| with_siren(Seen { police, ..Seen::default() }, how, on_for).police;
         let none = |how, on_for| of(Police::None, how, on_for);
         assert_eq!([none(2, Some(0)), none(2, Some(60_000)), none(2, None)], [Police::See, Police::See, Police::None]);
@@ -978,6 +980,7 @@ mod tests {
 
     #[test]
     fn dim_stars_only_where_he_is_looked_for() {
+        let _test_lock = crate::test_lock();
         let mut c = Cases::NONE;
         let at = |apart: f32| Some((apart, [150.0, 30.0]));
         assert_eq!(c.step(0, -1, None), (false, false), "nothing");
@@ -999,6 +1002,7 @@ mod tests {
 
     #[test]
     fn the_stars_are_as_bright_as_the_police_are_near() {
+        let _test_lock = crate::test_lock();
         let of = |bits: u8| { let s = unpack(bits); (s.police, s.stars, s.dim) };
         assert_eq!([0x23, 0xA3, 0x21, 0xA1, 0xE2, 0x80].map(of), [
             (Police::Reported, 2, 2), (Police::Reported, 2, 0), (Police::See, 2, 0), (Police::See, 2, 0), (Police::Search, 6, 0), (Police::None, 0, 0),
@@ -1007,6 +1011,7 @@ mod tests {
 
     #[test]
     fn the_police_as_in_his_log() {
+        let _test_lock = crate::test_lock();
         let mut was = Police::None;
         let mut all = Vec::new();
         let mut begun = Vec::new();
@@ -1027,6 +1032,7 @@ mod tests {
     /// Brightness values from an in-game log: bolts, faint flashes, and the values that follow them.
     #[test]
     fn a_lightning_is_shown_at_once_until_it_has_faded() {
+        let _test_lock = crate::test_lock();
         let bolt = (10_000, 3, true);
         assert_eq!([10_000, 10_719, 10_720].map(|at| fading(bolt, at)), [Some((3, true)), Some((3, true)), None]);
         assert_eq!((fading(bolt, 9_990), fading((0, 0, false), 5)), (Some((3, true)), None), "none yet");
@@ -1034,6 +1040,7 @@ mod tests {
 
     #[test]
     fn a_new_flash_keeps_the_storm_going() {
+        let _test_lock = crate::test_lock();
         let none = [0; GROUPS];
         let four = [0, 0, 4, 0, 0, 0, 0, 0];
         assert!(flashes(&none, &four) && flashes(&four, &[0, 0, 3, 0, 0, 0, 0, 0]) && flashes(&four, &[7, 0, 4, 0, 0, 0, 0, 0]));
@@ -1042,6 +1049,7 @@ mod tests {
 
     #[test]
     fn lightning_in_the_clouds_as_the_camera_sees_it() {
+        let _test_lock = crate::test_lock();
         let mut clouds: Clouds = [0; GROUPS * GROUP];
         assert_eq!(lit(&clouds), [0; GROUPS]);
         // The third group of the recorded storm: four flashes, the last one first.
@@ -1074,6 +1082,7 @@ mod tests {
 
     #[test]
     fn each_profile_has_a_flash_of_its_own() {
+        let _test_lock = crate::test_lock();
         assert_eq!([7, 5, 4, 2, 0].map(rank), [Flash::Professional, Flash::Hardened, Flash::Violent, Flash::Psycho, Flash::Irredeemable].map(Some));
         assert_eq!(rank(3), None);
         assert!(Flash::ALL.iter().enumerate().all(|(n, &f)| f as usize == n));
@@ -1081,6 +1090,7 @@ mod tests {
 
     #[test]
     fn what_the_game_keeps_of_him_goes_up_and_down() {
+        let _test_lock = crate::test_lock();
         assert_eq!(moved(None, (-25.0, 5)), None, "a save is loaded");
         assert_eq!(moved(Some((-25.0, 5)), (-25.0, 5)), None);
         assert_eq!(moved(Some((-25.0, 5)), (-25.5, 5)), Some((false, false)));
@@ -1092,6 +1102,7 @@ mod tests {
 
     #[test]
     fn a_joint_works_once_it_is_smoked() {
+        let _test_lock = crate::test_lock();
         let new = || Smoke { who: 1, puffed: false, until: None };
         // Thrown away immediately: states from an in-game log.
         let mut s = new();
@@ -1129,6 +1140,7 @@ mod tests {
 
     #[test]
     fn whom_he_comes_to_is_shown_until_he_is_there() {
+        let _test_lock = crate::test_lock();
         let within = |t: u64, spans: &[(u64, u64)]| spans.iter().any(|s| (s.0..s.1).contains(&t));
         // Game start, Lucia's save: the camera is active for a moment, and again long before the transition ends.
         let r = shown(40_000, |t| {
@@ -1161,6 +1173,7 @@ mod tests {
     /// The script stood still as the game loaded: it counts from then on.
     #[test]
     fn a_look_that_came_late_is_no_end_of_it() {
+        let _test_lock = crate::test_lock();
         let mut switch = Switch::NEW;
         let step = |switch: &mut Switch, at, camera| (switch.step(at, LUCIA_IS, false, false, || false, || camera), switch.from);
         assert_eq!(step(&mut switch, 1000, false), (Some("switched to"), 1000));
@@ -1177,6 +1190,7 @@ mod tests {
 
     #[test]
     fn a_switch_is_from_one_known_to_the_other() {
+        let _test_lock = crate::test_lock();
         assert_eq!(switched(None, JASON_IS), (Some(false), true), "the game loads");
         assert_eq!(switched(None, 0), (None, false));
         assert_eq!(switched(Some(false), LUCIA_IS), (Some(true), true));
@@ -1187,6 +1201,7 @@ mod tests {
 
     #[test]
     fn healed_from_low_to_half_is_told_once() {
+        let _test_lock = crate::test_lock();
         let mut hurt = false;
         let mut run = |steps: &[i32]| steps.iter().filter(|&&health| { let (h, done) = healed(health, 150, hurt); hurt = h; done }).count();
         assert_eq!(run(&[75, 72, 75, 61, 75]), 0, "a small knock");
@@ -1197,6 +1212,7 @@ mod tests {
 
     #[test]
     fn weak_under_the_limit_and_a_little_over_it() {
+        let _test_lock = crate::test_lock();
         assert!(!weak(75, 150, 30, false) && !weak(45, 150, 30, false) && weak(44, 150, 30, false));
         assert!(weak(50, 150, 30, true) && !weak(53, 150, 30, true), "until 35%");
         assert!(!weak(0, 150, 30, true) && !weak(10, 0, 30, false));

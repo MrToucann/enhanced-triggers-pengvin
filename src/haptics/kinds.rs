@@ -305,32 +305,34 @@ unsafe fn is_ours(group: usize) -> bool {
 }
 
 unsafe extern "win64" fn give(voice: usize, channels: u32, samples: *const c_void, group: usize, now: *const Gains, was: *const Gains) {
-    let _inside = crate::unload::Inside::enter();
-    // SAFETY: what the call led to; on the mixer's thread, with what the title gave.
-    unsafe {
-        let on = std::mem::transmute::<usize, GiveFn>(GOES.load(Acquire));
-        let gives = order::works();
-        if (gives || ANY.load(Relaxed)) && super::LISTENS.load(Relaxed) && !crate::unload::gone() && is_ours(group) {
-            let loud = || (samples as *const [f32; FRAME]).as_ref().map_or(0.0, highest) * (*now)[0].abs().max((*now)[1].abs());
-            let (kind, [strength, before]) = by_moment(voice, kind(voice), loud);
-            // What matters more turns it down: the title goes from what it was a frame ago to what it is now.
-            let [at_end, at_start] = if gives {
-                let loud = (samples as *const [f32; FRAME]).as_ref().map_or(0.0, highest);
-                order::voice(kind, loud * strength * (*now)[0].abs().max((*now)[1].abs()))
-            } else {
-                [1.0; 2]
-            };
-            // It has two channels; what is above them stays.
-            let other = |gains: *const Gains, by: f32, strength: f32| {
-                let mut g = Strengths(*gains);
-                g.0[..2].iter_mut().for_each(|g| *g *= strength * by);
-                g
-            };
-            let (now, was) = (other(now, at_end, strength), other(was, at_start, before));
-            return on(voice, channels, samples, group, &now.0, &was.0);
+    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let _inside = crate::unload::Inside::enter();
+        // SAFETY: what the call led to; on the mixer's thread, with what the title gave.
+        unsafe {
+            let on = std::mem::transmute::<usize, GiveFn>(GOES.load(Acquire));
+            let gives = order::works();
+            if (gives || ANY.load(Relaxed)) && super::LISTENS.load(Relaxed) && !crate::unload::gone() && is_ours(group) {
+                let loud = || (samples as *const [f32; FRAME]).as_ref().map_or(0.0, highest) * (*now)[0].abs().max((*now)[1].abs());
+                let (kind, [strength, before]) = by_moment(voice, kind(voice), loud);
+                // What matters more turns it down: the title goes from what it was a frame ago to what it is now.
+                let [at_end, at_start] = if gives {
+                    let loud = (samples as *const [f32; FRAME]).as_ref().map_or(0.0, highest);
+                    order::voice(kind, loud * strength * (*now)[0].abs().max((*now)[1].abs()))
+                } else {
+                    [1.0; 2]
+                };
+                // It has two channels; what is above them stays.
+                let other = |gains: *const Gains, by: f32, strength: f32| {
+                    let mut g = Strengths(*gains);
+                    g.0[..2].iter_mut().for_each(|g| *g *= strength * by);
+                    g
+                };
+                let (now, was) = (other(now, at_end, strength), other(was, at_start, before));
+                return on(voice, channels, samples, group, &now.0, &was.0);
+            }
+            on(voice, channels, samples, group, now, was);
         }
-        on(voice, channels, samples, group, now, was);
-    }
+    }));
 }
 
 /// The highest point of a voice's samples. As whole numbers: a larger one is larger there too, and that is much faster.
@@ -384,6 +386,7 @@ mod tests {
     /// The title's click as their hands meet: its first 45 ms, gone by 70, once in each hold.
     #[test]
     fn their_hands_meet_with_one_short_click() {
+        let _test_lock = crate::test_lock();
         let step = FRAME as u64;
         crate::hands::holds(None);
         assert_eq!(meets(1000, 0.05), [0.0; 2], "no hands");
@@ -403,6 +406,7 @@ mod tests {
 
     #[test]
     fn the_lists_are_in_order() {
+        let _test_lock = crate::test_lock();
         assert!(BANKS.windows(2).all(|w| w[0].0 < w[1].0) && PACKS.windows(2).all(|w| w[0].0 < w[1].0) && PIECES.windows(2).all(|w| w[0].0 < w[1].0));
         assert_eq!((find(&BANKS, 433), find(&BANKS, 434), find(&PIECES, 0x328D_33CF)), (Some(Shots), None, Some(Crashes)));
         // Each has something of its own to say.
@@ -414,6 +418,7 @@ mod tests {
     /// The call and the function in an image of nothing else, with a voice of each sort: what it gives on.
     #[test]
     fn each_kind_has_its_own_strength_in_that_group_only() {
+        let _test_lock = crate::test_lock();
         // SAFETY: memory of our own, large enough for all that is written.
         unsafe {
             let base = crate::loader::test_map(0xB07_0000);

@@ -378,6 +378,7 @@ mod tests {
     /// does not, noise above 94% keeps it, below 94% or releasing the gas pedal ends it.
     #[test]
     fn the_limiter_is_held_not_touched() {
+        let _test_lock = crate::test_lock();
         let mut l = Limiter::default();
         let run = |l: &mut Limiter, at: u64, share: f32, gas: bool| l.step(at, Some(share), gas);
         // A gear change: 94, 98, 87.
@@ -396,6 +397,7 @@ mod tests {
 
     #[test]
     fn the_accessors_bytes_are_the_ones_checked() {
+        let _test_lock = crate::test_lock();
         // The vehicle check compares the first 13; the two lookups all 16.
         assert_eq!(ACCESSOR[..13], [0x89, 0xC8, 0x25, 0, 0, 0x3E, 0, 0x3D, 0, 0, 4, 0, 0x75]);
         assert_eq!(ACCESSOR[13..], [0x3A, 0x81, 0xE1]);
@@ -403,6 +405,7 @@ mod tests {
 
     #[test]
     fn nothing_is_believed_where_it_cannot_be() {
+        let _test_lock = crate::test_lock();
         assert!(!valid(0) && !valid(0xFFFF) && !valid(0x1_0004));
         assert!(valid(0x1_0000) && valid(0x1_0008) && valid(0x7FFF_FFFF_FFF8));
         assert!(read::<u32>(0).is_none() && read::<u32>(usize::MAX - 8).is_none());
@@ -412,6 +415,7 @@ mod tests {
     /// the gear counted from the first forward one, reverse as -1.
     #[test]
     fn the_engine_fields_are_read_where_they_lie() {
+        let _test_lock = crate::test_lock();
         let engine = vec![0u64; 32];
         let gears = vec![0u64; 64];
         let e = engine.as_ptr() as *mut u8;

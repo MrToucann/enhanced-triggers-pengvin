@@ -121,6 +121,7 @@ mod tests {
 
     #[test]
     fn a_deed_is_seen_where_the_number_stands_still() {
+        let _test_lock = crate::test_lock();
         // As Lucia, from an in-game log: Lucia's share increases, the relationship value does not.
         assert_eq!(unseen(HIS, Kept { shares: [6, 2], ..HIS }, true), Some(true));
         assert_eq!(unseen(HIS, Kept { shares: [6, 2], ..HIS }, false), Some(true), "not heard, seen all the same");
@@ -140,6 +141,7 @@ mod tests {
 
     #[test]
     fn what_the_game_keeps_is_read() {
+        let _test_lock = crate::test_lock();
         // Values observed in game, starting at the relationship value, including the other contents of the flags word.
         let mut keeper = vec![0i32; 0x200 / 4];
         keeper[NUMBERS / 4..NUMBERS / 4 + 6].copy_from_slice(&[85, 6, 0, 100, 22, 0x0847_0000]);
@@ -152,6 +154,7 @@ mod tests {
 
     #[test]
     fn each_deed_once() {
+        let _test_lock = crate::test_lock();
         let mut at = 10_000;
         let mut look = |now, deeds| {
             at += 100;

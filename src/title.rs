@@ -46,6 +46,9 @@ type WeaponFn = unsafe extern "win64" fn(*mut u32, usize) -> u32;
 static BASE: AtomicUsize = AtomicUsize::new(0);
 static SIZE: AtomicUsize = AtomicUsize::new(0);
 static APPLY_WAS: AtomicUsize = AtomicUsize::new(0);
+/// The previous `APPLY_SLOT` pointer (PengVIn's `pad_effects::hook`), forwarded to when
+/// this mod is disabled, shutting down, or has no writable USB DualSense.
+static HELD: AtomicUsize = AtomicUsize::new(0);
 static VEHICLE_WAS: AtomicUsize = AtomicUsize::new(0);
 static WEAPON_WAS: AtomicUsize = AtomicUsize::new(0);
 
@@ -156,106 +159,122 @@ fn note(list: usize) -> bool {
 }
 
 unsafe extern "win64" fn apply(pad: *mut c_void, list: *const c_void) -> u8 {
-    let _inside = crate::unload::Inside::enter();
-    let _timed = crate::cost::Timed::start(crate::cost::Site::Apply);
-    // Before the layer sees them: its report for them may go out at once.
-    if !crate::unload::gone() && note(list as usize) {
-        crate::out::title_changed();
-    }
-    unsafe { std::mem::transmute::<usize, ApplyFn>(APPLY_WAS.load(Acquire))(pad, list) }
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let _inside = crate::unload::Inside::enter();
+        let _timed = crate::cost::Timed::start(crate::cost::Site::Apply);
+        // Before the layer sees them: its report for them may go out at once.
+        let active = !crate::unload::gone() && crate::out::active();
+        if active && note(list as usize) {
+            crate::out::title_changed();
+        }
+        let target = if !active || !crate::out::has_pad() {
+            let held = HELD.load(Acquire);
+            if held != 0 { held } else { APPLY_WAS.load(Acquire) }
+        } else {
+            APPLY_WAS.load(Acquire)
+        };
+        unsafe { std::mem::transmute::<usize, ApplyFn>(target)(pad, list) }
+    }))
+    .unwrap_or(0)
 }
 
 unsafe extern "win64" fn vehicle(owner: usize, player: usize) -> u8 {
-    let _inside = crate::unload::Inside::enter();
-    let game = crate::cost::Timed::start(crate::cost::Site::GameVehicle);
-    let done = unsafe { std::mem::transmute::<usize, VehicleFn>(VEHICLE_WAS.load(Acquire))(owner, player) };
-    drop(game);
-    let _timed = crate::cost::Timed::start(crate::cost::Site::Vehicle);
-    if crate::unload::gone() {
-        return done;
-    }
-    let driving = || {
-        let id = read::<u32>(player + 156)?;
-        // SAFETY: the title's lookup its own vehicle part makes, on its thread.
-        let holder = unsafe {
-            std::mem::transmute::<usize, unsafe extern "win64" fn(u32) -> usize>(BASE.load(Relaxed) + PLAYER_VEHICLE)(id)
-        };
-        let vehicle = read::<usize>(holder + 2200).filter(|&v| v != 0 && read::<u8>(holder + 16).is_some_and(|f| f & 0x20 != 0))?;
-        let class = read::<u8>(vehicle + 250)?;
-        CLASS.store(u32::from(class), Relaxed);
-        // The engine's own numbers: its revolutions, for the rev limiter and the light bar,
-        // when chosen; and its wheels, for the ABS.
-        let o = crate::settings::options();
-        if o.rev_limit > 0 || o.bike_rev_limit > 0 || crate::settings::engine_light() {
-            crate::telemetry::poll(vehicle);
-        } else {
-            crate::telemetry::clear();
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let _inside = crate::unload::Inside::enter();
+        let game = crate::cost::Timed::start(crate::cost::Site::GameVehicle);
+        let done = unsafe { std::mem::transmute::<usize, VehicleFn>(VEHICLE_WAS.load(Acquire))(owner, player) };
+        drop(game);
+        let _timed = crate::cost::Timed::start(crate::cost::Site::Vehicle);
+        if crate::unload::gone() {
+            return done;
         }
-        if crate::abs::asked() {
-            crate::abs::poll(vehicle);
-        } else {
+        let driving = || {
+            let id = read::<u32>(player + 156)?;
+            // SAFETY: the title's lookup its own vehicle part makes, on its thread.
+            let holder = unsafe {
+                std::mem::transmute::<usize, unsafe extern "win64" fn(u32) -> usize>(BASE.load(Relaxed) + PLAYER_VEHICLE)(id)
+            };
+            let vehicle = read::<usize>(holder + 2200).filter(|&v| v != 0 && read::<u8>(holder + 16).is_some_and(|f| f & 0x20 != 0))?;
+            let class = read::<u8>(vehicle + 250)?;
+            CLASS.store(u32::from(class), Relaxed);
+            // The engine's own numbers: its revolutions, for the rev limiter and the light bar,
+            // when chosen; and its wheels, for the ABS.
+            let o = crate::settings::options();
+            if o.rev_limit > 0 || o.bike_rev_limit > 0 || crate::settings::engine_light() {
+                crate::telemetry::poll(vehicle);
+            } else {
+                crate::telemetry::clear();
+            }
+            if crate::abs::asked() {
+                crate::abs::poll(vehicle);
+            } else {
+                crate::abs::clear();
+            }
+            // The vehicle's gear, read as in mitschud's PR #3695: the handling component by the
+            // vehicle's id, +0xd4; only if enabled, for cars or motorcycles. It exists for a
+            // motorcycle too: in game with 0.1.115 (class 7 in this build) it followed the gears
+            // through 0..4, as detected by the finder of 0.1.115.
+            let o = crate::settings::options();
+            let asked = o.gear_shift > 0 || o.gear_brake > 0 || o.bike_gear_shift > 0 || o.bike_gear_brake > 0;
+            if asked && gear_lookup() {
+                let gear = read::<u32>(vehicle + 156).and_then(|id| {
+                    // SAFETY: the title's lookup, on its thread, with its own vehicle's id.
+                    let lookup = crate::cost::Timed::start(crate::cost::Site::GearLookup);
+                    let c = unsafe { std::mem::transmute::<usize, unsafe extern "win64" fn(u32) -> usize>(BASE.load(Relaxed) + COMPONENT_10)(id) };
+                    drop(lookup);
+                    read::<i32>(c + GEAR_AT).filter(|g| (0..=32).contains(g))
+                });
+                crate::ride::note_gear(gear.unwrap_or(-1));
+            } else {
+                crate::ride::note_gear(-1);
+            }
+            Some(true)
+        };
+        let driving = owner != 0 && player != 0 && driving().unwrap_or(false);
+        if !driving {
+            crate::ride::note_gear(-1);
+            crate::telemetry::clear();
             crate::abs::clear();
         }
-        // The vehicle's gear, read as in mitschud's PR #3695: the handling component by the
-        // vehicle's id, +0xd4; only if enabled, for cars or motorcycles. It exists for a
-        // motorcycle too: in game with 0.1.115 (class 7 in this build) it followed the gears
-        // through 0..4, as detected by the finder of 0.1.115.
-        let o = crate::settings::options();
-        let asked = o.gear_shift > 0 || o.gear_brake > 0 || o.bike_gear_shift > 0 || o.bike_gear_brake > 0;
-        if asked && gear_lookup() {
-            let gear = read::<u32>(vehicle + 156).and_then(|id| {
-                // SAFETY: the title's lookup, on its thread, with its own vehicle's id.
-                let lookup = crate::cost::Timed::start(crate::cost::Site::GearLookup);
-                let c = unsafe { std::mem::transmute::<usize, unsafe extern "win64" fn(u32) -> usize>(BASE.load(Relaxed) + COMPONENT_10)(id) };
-                drop(lookup);
-                read::<i32>(c + GEAR_AT).filter(|g| (0..=32).contains(g))
-            });
-            crate::ride::note_gear(gear.unwrap_or(-1));
-        } else {
-            crate::ride::note_gear(-1);
+        DRIVING_AT.store(unsafe { GetTickCount64() }, Relaxed);
+        if DRIVING.swap(driving, Relaxed) != driving {
+            let class = CLASS.load(Relaxed);
+            if driving {
+                tracing::info!("player: in a vehicle of class {class}");
+                *MOUNT.lock().unwrap_or_else(|e| e.into_inner()) =
+                    Mount { since: unsafe { GetTickCount64() }, asked: false, started: false, ran: false, second: [false; 2], asking: false };
+            } else {
+                tracing::info!("player: on foot");
+            }
         }
-        Some(true)
-    };
-    let driving = owner != 0 && player != 0 && driving().unwrap_or(false);
-    if !driving {
-        crate::ride::note_gear(-1);
-        crate::telemetry::clear();
-        crate::abs::clear();
-    }
-    DRIVING_AT.store(unsafe { GetTickCount64() }, Relaxed);
-    if DRIVING.swap(driving, Relaxed) != driving {
-        let class = CLASS.load(Relaxed);
-        if driving {
-            tracing::info!("player: in a vehicle of class {class}");
-            *MOUNT.lock().unwrap_or_else(|e| e.into_inner()) =
-                Mount { since: unsafe { GetTickCount64() }, asked: false, started: false, ran: false, second: [false; 2], asking: false };
-        } else {
-            tracing::info!("player: on foot");
-        }
-    }
-    done
+        done
+    }))
+    .unwrap_or(0)
 }
 
 unsafe extern "win64" fn weapon(out: *mut u32, held: usize) -> u32 {
-    let _inside = crate::unload::Inside::enter();
-    let _timed = crate::cost::Timed::start(crate::cost::Site::Weapon);
-    let done = unsafe { std::mem::transmute::<usize, WeaponFn>(WEAPON_WAS.load(Acquire))(out, held) };
-    if crate::unload::gone() {
-        return done;
-    }
-    let hash = read::<usize>(held.wrapping_add(0x28)).and_then(|d| read::<u32>(d.wrapping_add(0x20))).unwrap_or(0);
-    if HASH.swap(hash, Relaxed) != hash {
-        // SAFETY: the lookup behind the title's GET_WEAPONTYPE_GROUP; it only reads.
-        let group = if hash == 0 {
-            0
-        } else {
-            unsafe { std::mem::transmute::<usize, unsafe extern "win64" fn(u32) -> u32>(BASE.load(Relaxed) + GROUP_OF)(hash) }
-        };
-        GROUP.store(group, Relaxed);
-        crate::out::title_changed();
-        tracing::info!("weapon: {hash:#010x} {} ({group:#010x})", group_name(group));
-    }
-    done
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let _inside = crate::unload::Inside::enter();
+        let _timed = crate::cost::Timed::start(crate::cost::Site::Weapon);
+        let done = unsafe { std::mem::transmute::<usize, WeaponFn>(WEAPON_WAS.load(Acquire))(out, held) };
+        if crate::unload::gone() {
+            return done;
+        }
+        let hash = read::<usize>(held.wrapping_add(0x28)).and_then(|d| read::<u32>(d.wrapping_add(0x20))).unwrap_or(0);
+        if HASH.swap(hash, Relaxed) != hash {
+            // SAFETY: the lookup behind the title's GET_WEAPONTYPE_GROUP; it only reads.
+            let group = if hash == 0 {
+                0
+            } else {
+                unsafe { std::mem::transmute::<usize, unsafe extern "win64" fn(u32) -> u32>(BASE.load(Relaxed) + GROUP_OF)(hash) }
+            };
+            GROUP.store(group, Relaxed);
+            crate::out::title_changed();
+            tracing::info!("weapon: {hash:#010x} {} ({group:#010x})", group_name(group));
+        }
+        done
+    }))
+    .unwrap_or(0)
 }
 
 pub(crate) fn group_name(group: u32) -> &'static str {
@@ -589,9 +608,9 @@ pub(crate) unsafe fn install(base: usize) -> Result<(), String> {
             patch(*at, old, &[0xE8, far[0], far[1], far[2], far[3]]).map_err(|e| format!("{name}: {e}"))?;
         }
         tracing::info!("title: effects {}", if now == base + APPLY { "the title's own" } else { "already read by the host" });
-        // Our hook goes on to the title's own handler, never to what was in the slot: the host's
-        // pad_effects there would write to the pad too. The slot gets that pointer back on undo.
-        static HELD: AtomicUsize = AtomicUsize::new(0);
+        // When active with a writable USB DualSense, forward to the title's own handler
+        // so PengVIn's `pad_effects` doesn't write competing reports; when disabled,
+        // shutting down, or without a writable USB DualSense, `apply` forwards to `HELD`.
         APPLY_WAS.store(base + APPLY, Release);
         if !redirect(slot, apply as *const () as usize, &HELD) {
             return Err("the apply slot cannot be written".into());
@@ -607,6 +626,7 @@ mod tests {
     /// The title's effects after entering a vehicle, as recorded in an in-game log.
     #[test]
     fn a_start_lasts_until_the_vehicle_runs() {
+        let _test_lock = crate::test_lock();
         let off = [Some(Trigger::Off); 2];
         let asks = [Some(trigger::STARTING); 2];
         let runs = [Some(Trigger::MultiFeedback([0, 0, 0, 0, 0, 0, 0, 2, 1, 1])), Some(Trigger::Off)];
@@ -633,6 +653,7 @@ mod tests {
     /// Turned off in the seat and on again: the title asks again, and its clicks come back.
     #[test]
     fn a_start_after_the_engine_was_off() {
+        let _test_lock = crate::test_lock();
         let off = [Some(Trigger::Off); 2];
         let asks = [Some(trigger::STARTING); 2];
         let runs = [Some(Trigger::MultiFeedback([0, 0, 0, 0, 0, 0, 0, 2, 1, 1])), Some(Trigger::Off)];

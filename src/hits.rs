@@ -259,6 +259,7 @@ mod tests {
 
     #[test]
     fn who_is_worse_off_after_he_was_aimed_at_counts_once() {
+        let _test_lock = crate::test_lock();
         use State::*;
         let (a, b) = ([1, 7], [2, 7]);
         let mut are: HashMap<Ped, State> = [(a, Up), (b, Up)].into();
@@ -302,6 +303,7 @@ mod tests {
 
     #[test]
     fn the_flashes_take_turns() {
+        let _test_lock = crate::test_lock();
         use {Flash::*, crate::light::FLASH};
         let long = ProfileDown.pace(true).lasts();
         let is = |f: &mut Flashes, at| f.at(at).map(|f| (f.1, f.2));
@@ -360,6 +362,7 @@ mod tests {
 
     #[test]
     fn a_crowd_does_not_push_out_the_one_he_aims_at() {
+        let _test_lock = crate::test_lock();
         let mut hits = Hits::NONE;
         for n in 1..=30u64 {
             assert_eq!(hits.step(1000 + n * 60, &[[n, 1], [99, 1]], |_| Some(State::Up)), None);

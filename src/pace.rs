@@ -99,6 +99,7 @@ mod tests {
 
     #[test]
     fn the_buzz_goes_with_the_time() {
+        let _test_lock = crate::test_lock();
         assert_eq!([100, 0, 50, 30, 10].map(|pace| slowed(13, pace)), [13, 13, 7, 4, 1]);
         assert_eq!(slowed(3, 10), 1, "never none");
     }
@@ -106,6 +107,7 @@ mod tests {
     /// Timings (ms) as recorded in an in-game log, in the character's slow motion and after a kill.
     #[test]
     fn a_gun_is_faster_than_the_rest_in_the_characters_slow_motion() {
+        let _test_lock = crate::test_lock();
         let gun = |scaled: u32, real: u32| gun_at(scaled * 100 / real, step(scaled, real, 100));
         assert_eq!([gun(20, 134), gun(19, 140), gun(23, 150)], [36; 3]);
         assert_eq!([gun(13, 134), gun(14, 144), gun(15, 149)], [10; 3]);
@@ -114,6 +116,7 @@ mod tests {
 
     #[test]
     fn the_pace_is_steady() {
+        let _test_lock = crate::test_lock();
         assert_eq!([step(120, 120, 100), step(110, 120, 100), step(130, 120, 100)], [100; 3]);
         assert_eq!([step(36, 120, 100), step(41, 120, 30), step(33, 120, 30), step(60, 120, 30)], [30, 30, 30, 50]);
         assert_eq!((step(118, 120, 30), step(1, 120, 100), step(5, 0, 100)), (100, 10, 100));

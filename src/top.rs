@@ -349,6 +349,7 @@ pub(crate) mod tests {
 
     #[test]
     fn a_top_goes_down_and_up_again() {
+        let _test_lock = crate::test_lock();
         let api = api();
         let mut top = Top::NEW;
         // Closed from the first look on, and still so once the rays have seen it.
@@ -380,6 +381,7 @@ pub(crate) mod tests {
 
     #[test]
     fn bars_are_no_roof() {
+        let _test_lock = crate::test_lock();
         let api = api();
         // An 8 cm bar across, along or beside the player's head, at any position; and two crossing bars.
         for i in -30..=30 {
@@ -407,6 +409,7 @@ pub(crate) mod tests {
 
     #[test]
     fn a_closed_car_stays_closed() {
+        let _test_lock = crate::test_lock();
         let api = api();
         // No ray detects the roof, with or without an earlier detection: the player drives, the title reports a roof.
         for proven in [false, true] {
@@ -428,6 +431,7 @@ pub(crate) mod tests {
 
     #[test]
     fn others_go_by_the_rays() {
+        let _test_lock = crate::test_lock();
         let api = api();
         let of = |kind: Kind, over: &[Thing], proven: bool| {
             let mut top = Top { proven, ..Top::NEW };
@@ -447,6 +451,7 @@ pub(crate) mod tests {
 
     #[test]
     fn a_passenger_does_not_walk() {
+        let _test_lock = crate::test_lock();
         let api = crate::vh::fake::game(Box::new(|id, cells| match id {
             PLAYER_PED_ID => Some([7, 1]),
             VEHICLE_USING => Some([9, 1]),
@@ -466,6 +471,7 @@ pub(crate) mod tests {
 
     #[test]
     fn the_rays_begin_at_his_head() {
+        let _test_lock = crate::test_lock();
         static JOINT: Mutex<[f32; 3]> = Mutex::new([0.0; 3]);
         let api = crate::vh::fake::game(Box::new(|id, cells| match id {
             BONE_INDEX => Some([u64::from(cells == [7, 1, HEAD]), 0]),

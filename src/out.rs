@@ -1108,6 +1108,7 @@ impl Out {
             self.old.push(self.own);
         }
         R2_IS_WEAPON.store(false, Release);
+        HAS_PAD.store(false, Release);
         // The light bar's colours stay: the layer's comes back on the next handle, and ours
         // is due again on it.
         self.redo |= self.shown.is_some() && self.shown != self.theirs;
@@ -1162,6 +1163,7 @@ impl Out {
     /// A pad was opened: nothing is known of it, and nothing is on it of ours.
     fn opened(&mut self, pid: u16, bluetooth: bool) {
         R2_IS_WEAPON.store(false, Release);
+        HAS_PAD.store(true, Release);
         (self.own, self.pid, self.silent, self.last) = (1, pid, true, blank(bluetooth));
         (self.theirs, self.assumed, self.leds_theirs, self.dims) = (Some(DEFAULT_BAR), true, DEFAULT_LEDS, false);
         (self.asked, self.has, self.rumbling, self.hushed, self.shut) = ([FREE; 2], [None; 2], false, false, false);
@@ -1176,8 +1178,20 @@ impl Out {
 
 /// False while the host has the mod switched off.
 static ACTIVE: AtomicBool = AtomicBool::new(true);
+/// True while `out` has an open writable DualSense hidraw handle.
+static HAS_PAD: AtomicBool = AtomicBool::new(false);
 /// True while our latest report sent to the DualSense has a `0x25` Weapon effect on R2.
 static R2_IS_WEAPON: AtomicBool = AtomicBool::new(false);
+
+/// Whether the mod is currently enabled by the host.
+pub(crate) fn active() -> bool {
+    ACTIVE.load(Acquire)
+}
+
+/// Whether `out` currently holds an open writable DualSense handle.
+pub(crate) fn has_pad() -> bool {
+    HAS_PAD.load(Acquire)
+}
 
 /// Whether the DualSense currently has a `0x25` Weapon effect from us on R2.
 pub(crate) fn r2_is_weapon() -> bool {
@@ -1225,8 +1239,10 @@ fn run() {
         }
         if looked.is_none_or(|at| at.elapsed() >= Duration::from_secs(2)) {
             looked = Some(Instant::now());
-            // A DualShock 4 has no such triggers, and other reports: it is only read.
-            let best = crate::hidraw::find().filter(|d| d.is_dualsense());
+            // Only write to USB DualSense pads: over Bluetooth, independent 0x31 sequence
+            // counters can conflict with PengVIn's controller output thread, so Bluetooth
+            // falls back to PengVIn's built-in `pad_effects` via `title::apply`.
+            let best = crate::hidraw::find().filter(|d| d.is_dualsense() && d.bus == crate::hidraw::USB);
             if open.as_ref().map(|o| &o.0) != best.as_ref() {
                 if let Some((old, _)) = open.take() {
                     tracing::info!("pad: lost {}", old.about());
@@ -1327,6 +1343,7 @@ mod linux_tests {
 
     #[test]
     fn usb_and_bluetooth_reports_carry_the_triggers() {
+        let _test_lock = crate::test_lock();
         let effect = [0x21, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
         for (bluetooth, length, c) in [(false, 63, 1), (true, 78, 3)] {
             let mut out = Out::new();
@@ -1348,6 +1365,7 @@ mod linux_tests {
 
     #[test]
     fn a_fresh_pad_needs_no_farewell_and_a_used_one_is_let_go() {
+        let _test_lock = crate::test_lock();
         let mut out = Out::new();
         out.opened(0x0ce6, false);
         assert_eq!(out.farewell(), None);
@@ -1358,6 +1376,7 @@ mod linux_tests {
 
     #[test]
     fn silent_linux_pad_sends_immediately_and_tracks_r2_weapon() {
+        let _test_lock = crate::test_lock();
         let mut out = Out::new();
         out.opened(0x0ce6, false);
         assert!(!r2_is_weapon());

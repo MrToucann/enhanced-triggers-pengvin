@@ -103,6 +103,7 @@ mod tests {
 
     #[test]
     fn the_line_tells_each_site_and_starts_again() {
+        let _test_lock = crate::test_lock();
         // What other tests looked up before is none of this one's.
         let _ = line();
         drop(Timed::start(Site::Vehicle));

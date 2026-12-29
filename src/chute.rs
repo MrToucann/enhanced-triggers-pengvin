@@ -207,6 +207,7 @@ mod tests {
 
     #[test]
     fn the_canopy_jolts_once_as_it_catches_the_air() {
+        let _test_lock = crate::test_lock();
         // Falling at 55 m/s, the cord pulled at 1 s; it catches the air half a second later,
         // is open at 2.5 s and lands at 9 s.
         let state = |ms: u64| match ms { 0..1000 => 0, 1000..2500 => 1, 2500..9000 => 2, _ => -1 };

@@ -134,6 +134,7 @@ pub(crate) mod tests {
 
     #[test]
     fn the_list_is_read_as_it_was_agreed_on() {
+        let _test_lock = crate::test_lock();
         let one = "KillBoost\tKill\ton\toff=Off|5%=5%|on=10% (default)|15%=15%\tEvery kill makes your guns so much faster.";
         let got = lines(&format!("#\tBerserk\n{one}\n\nnonsense\n\ta\tb\tc=d\te\nA\tB\t2\t\t\r\nC\tD\t1\t1=a=b|2"));
         assert_eq!(got[0], Line::Heading("Berserk".into()));
@@ -146,6 +147,7 @@ pub(crate) mod tests {
 
     #[test]
     fn it_is_asked_only_while_it_is_at_work() {
+        let _test_lock = crate::test_lock();
         let now = |ago| crate::fire::tests::lent(Some((options as *const () as usize, choose_it as *const () as usize, ago)));
         now(0);
         *LONGER.lock().unwrap() = 0;

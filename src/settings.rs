@@ -325,7 +325,7 @@ pub(crate) const CHOICES: [Choice; 197] = [
     choice("menu_place", "Position", &["top left", "bottom left", "middle", "top right", "bottom right"], 3, "Where this menu is on the screen."),
     choice("menu_opacity", "Background", &["40%", "60%", "75%", "90%", "100%"], 3, "How solid the menu's background is."),
     choice("menu_colours", "Colours", &["vice city", "sunset", "ocean", "palm", "plain"], 0, "The menu's colours."),
-    choice("menu_language", "Language", crate::lang::CODES, 0, "The menu's language. Auto: as in Windows."),
+    choice("menu_language", "Language", crate::lang::CODES, 0, "The menu's language. Auto: follows your system locale."),
     choice("empty_weapon_click", "No ammo: R2 click", SWITCH, 1, "A small click at the very end of R2 when you aim with no ammo left. While reloading R2 stays free. Off: no click."),
     choice("start_car", "Car start: two clicks", SWITCH, 1, "L2 and R2: light, with two clicks, like a key in the ignition."),
     choice("start_motorcycle", "Motorcycle start: kick", SWITCH, 1, "L2 and R2: a lever pushed by foot, heavier and heavier, then a click."),
@@ -352,7 +352,7 @@ pub(crate) const CHOICES: [Choice; 197] = [
     choice("plane_start", "Engine start: R2", SWITCH, 1, "Plane: a lever pushed forward. Helicopter: a switch that clicks."),
     choice("helicopter_up", "Helicopter: R2 resistance", &["off", "light", "medium", "firm"], 1, "The lever at the seat, pulled up to climb."),
     choice("helicopter_down", "Helicopter: L2 resistance", &["off", "light", "medium", "firm"], 1, "The same lever, lowered to descend."),
-    choice("speed_limiter", "Speed limiter: R2 notch", &["off", "on", "firm"], 0, "A bump in R2's pull, where you choose below. In VODKA builds with the PS5 limiter, R2 held there keeps the speed limit. Requested by Negpa."),
+    choice("speed_limiter", "Speed limiter: R2 notch", &["off", "on", "firm"], 0, "A bump in R2's pull, where you choose below. In launchers with the PS5 limiter, R2 held there keeps the speed limit. Requested by Negpa."),
     choice("speed_limiter_at", "Speed limiter: notch at", &["30%", "40%", "50%", "60%", "70%", "80%", "90%"], 4, "Where the notch is in R2's pull. 70%: as on the PS5."),
     choice("kickdown_click", "Speed limiter: kickdown tap", &["off", "light", "strong"], 0, "A short tap when R2 passes the notch and the limit lets go."),
     choice("motorcycle_kickdown", "Kickdown tap", &["with the limiter", "off", "light", "strong"], 1, "A short tap when R2 passes the notch, or reaches full gas without one. With the limiter: light, only while the notch is on."),
@@ -1612,6 +1612,7 @@ mod tests {
 
     #[test]
     fn one_refuelling_effect_at_a_time() {
+        let _test_lock = crate::test_lock();
         to_default(REFUEL);
         to_default(REFUEL_LEVER);
         assert_eq!((value(REFUEL), value(REFUEL_LEVER)), (1, 0));
@@ -1643,6 +1644,7 @@ mod tests {
     /// each with its own setting.
     #[test]
     fn a_notch_and_the_gas_pedals_resistance() {
+        let _test_lock = crate::test_lock();
         reset();
         let all = || [GAS, LIMITER, REVERSE_NOTCH].map(value);
         assert_eq!(all(), [2, 0, 0], "the notch is off by default");
@@ -1658,6 +1660,7 @@ mod tests {
     /// Named "hits" up to 0.2.5: the effect keeps the place that was configured for it.
     #[test]
     fn the_hit_markers_keep_their_place() {
+        let _test_lock = crate::test_lock();
         reset();
         let mine = order(BY_LIGHT);
         let ini = text().replace("= hit markers", "= hits").replace("light_priority_1 = dying", "light_priority_1 = hits").replace("light_priority_3 = hits", "light_priority_3 = dying");
@@ -1672,6 +1675,7 @@ mod tests {
     /// chosen for them is kept in what has their place.
     #[test]
     fn what_was_chosen_for_the_old_ones_is_kept() {
+        let _test_lock = crate::test_lock();
         let of = |text: &str| {
             reset();
             read(text);
@@ -1722,6 +1726,7 @@ mod tests {
     /// else is said to.
     #[test]
     fn what_needs_another_does_nothing_without_it() {
+        let _test_lock = crate::test_lock();
         use crate::feel::{Now, wanted};
         use crate::ride::{Kind, Rolls};
         use crate::trigger::Trigger;
@@ -1792,6 +1797,7 @@ mod tests {
 
     #[test]
     fn l2s_notch_follows_r2s_unless_set() {
+        let _test_lock = crate::test_lock();
         reset();
         assert_eq!((options().notch_zone, options().reverse_zone), (7, 7));
         step(LIMITER_AT, -2);
@@ -1827,6 +1833,7 @@ mod tests {
 
     #[test]
     fn the_file_gives_back_what_was_chosen() {
+        let _test_lock = crate::test_lock();
         assert_eq!((options(), style()), (Options::default(), Style::Enhanced));
         step(BRAKE, 1);
         step(STYLE, -1);
@@ -1889,6 +1896,7 @@ mod tests {
     /// What a swipe does: off at first; as the menu has it, or as only the ini has it.
     #[test]
     fn a_swipe_does_what_the_menu_or_the_ini_says() {
+        let _test_lock = crate::test_lock();
         use crate::pad::{L2, X};
         reset();
         assert!(!swipes() && Dir::ALL.into_iter().all(|d| swipe(d) == Act::Off));
@@ -1943,6 +1951,7 @@ mod tests {
 
     #[test]
     fn the_light_bars_colours_are_the_ones_chosen() {
+        let _test_lock = crate::test_lock();
         use crate::light::{Look, PALETTE};
         assert_eq!(COLOUR_NAMES.len(), PALETTE.len());
         for (name, at) in BOLT_NAMES.iter().zip(BOLT_COLOURS).chain(WATER_NAMES.iter().zip(WATER_COLOURS)) {
@@ -1967,6 +1976,7 @@ mod tests {
     /// eyes; the other light bar effects are not.
     #[test]
     fn four_lights_have_a_brightness_of_their_own() {
+        let _test_lock = crate::test_lock();
         use crate::light::{HEARTS, Look, dim};
         lit();
         let all = light_look();
@@ -2016,6 +2026,7 @@ mod tests {
 
     #[test]
     fn each_light_effect_has_one_place() {
+        let _test_lock = crate::test_lock();
         use crate::light::EFFECTS;
         use crate::light::Effect::*;
         reset();
@@ -2081,6 +2092,7 @@ mod tests {
     /// The haptics' order is one more of the same, shorter.
     #[test]
     fn the_haptics_have_an_order_of_their_own() {
+        let _test_lock = crate::test_lock();
         reset();
         let first = order(BY_FEEL);
         assert_eq!((haptics_order(), place(FELT_1), place(FELT_9)), (Some([0, 1, 2, 3, 4, 5, 6, 7, 8]), Some((BY_FEEL, 0)), Some((BY_FEEL, 8))));
@@ -2115,6 +2127,7 @@ mod tests {
     /// flashlight effect are on by default.
     #[test]
     fn the_light_bar_is_as_he_has_it() {
+        let _test_lock = crate::test_lock();
         reset();
         let all = text();
         for line in [
@@ -2140,6 +2153,7 @@ mod tests {
 
     #[test]
     fn the_whole_light_bar_off_or_the_launchers() {
+        let _test_lock = crate::test_lock();
         lit();
         for i in [PEDAL_LIGHT, POLICE_LIGHT, TORCH_LIGHT, WEAK_LIGHT, LIGHT_BASE] {
             step(i, 1);
@@ -2157,6 +2171,7 @@ mod tests {
 
     #[test]
     fn the_water_has_its_colour_where_that_is_chosen() {
+        let _test_lock = crate::test_lock();
         use crate::feel::Now;
         use crate::light::PALETTE;
         use crate::ride::Kind;
@@ -2183,6 +2198,7 @@ mod tests {
 
     #[test]
     fn boats_and_what_flies_have_their_own_choice() {
+        let _test_lock = crate::test_lock();
         use crate::feel::Now;
         use crate::light::Craft::{Beacon, Engine, Speed, Throttle};
         use crate::ride::Kind;
@@ -2211,6 +2227,7 @@ mod tests {
     /// The engine's numbers are read for the light bar too, not for the rev limiter only.
     #[test]
     fn the_light_bar_has_the_engines_numbers_without_the_rev_limiter() {
+        let _test_lock = crate::test_lock();
         reset();
         assert!(engine_light(), "by default");
         read("rev_limiter_buzz = off\r\nmotorcycle_rev_limiter_buzz = off\r\n");
@@ -2236,6 +2253,7 @@ mod tests {
 
     #[test]
     fn the_light_bars_brightness_and_the_storm() {
+        let _test_lock = crate::test_lock();
         lit();
         let now = || (light_look().bright, storm_dark(), any_light());
         assert_eq!(now(), (100, false, false));
@@ -2256,6 +2274,7 @@ mod tests {
 
     #[test]
     fn the_light_bar_shows_one_at_a_time() {
+        let _test_lock = crate::test_lock();
         lit();
         assert_eq!(step(PEDAL_LIGHT, 1), []);
         assert_eq!(step(RPM_LIGHT, 1), [(PEDAL_LIGHT, 1)], "the engine's speed on turns the blink off");
@@ -2276,6 +2295,7 @@ mod tests {
 
     #[test]
     fn new_and_changed_wait_until_seen() {
+        let _test_lock = crate::test_lock();
         let now = || (0..CHOICES.len()).filter(|&i| mark(i).is_some()).collect::<Vec<_>>();
         let all = vec![GAS, PLACE, GRIP, PEDALS, BIKE_STRENGTH, BIKE_BRAKE, BIKE_ABS, BOAT_GAS, GYM_STRENGTH, PLANE_ENGINE, HELI_UP, HELI_DOWN, REV_LIMIT, BIKE_REV_LIMIT, INFLATABLE, KAYAK, BIKE_BRAKE_FROM, PEDAL_LIGHT, CHECK_UPDATES, RPM_LIGHT, JASON, LUCIA, STAYS, JOINT, COCAINE, DOWNED, KILLED, PROFILE_DOWN, PROFILE_UP, LOVE_DOWN, LOVE_UP, FLASH_LEVEL, PLACE_7, PLACE_8, PLACE_9, PLACE_10, PLACE_11, PLACE_12, PLACE_13, PROFESSIONAL, HARDENED, VIOLENT, PSYCHO, IRREDEEMABLE, UP_DOWN, EACH_PROFILE, LIGHT_GAS, LIGHT_BRAKE, LIGHT_SHIFT, LIGHT_LOW, LIGHT_MIDDLE, LIGHT_HIGH, LOW_LEVEL, SHIFT_BLINK, WEAK_LIGHT, WEAK_COLOUR, POLICE_LIGHT, POLICE_FIRST, POLICE_SECOND, TORCH_LIGHT, TORCH_COLOUR, PLACE_1, PLACE_2, PLACE_3, PLACE_4, LIGHT_BASE, LIGHT_BAR, STARS, STICKY, BOAT_LIGHT, HEALED, PLACE_5, PLACE_6, BOLT, ADRENALINE, DEATH, LIGHT_LEVEL, STORM_DARK, PLANE_LIGHT, HELI_LIGHT, THROTTLE_R2, THROTTLE_L2, BEACON, BOAT_ENGINE, WATER_LIGHT, WATER_COLOUR, WATER_SWIM, WATER_BOAT, ABS, BRAKE_FROM, CHUTE, CHUTE_JOLT, HANDS, HANDS_BEAT, SIREN, SWIPE_UP, SWIPE_DOWN, SWIPE_LEFT, SWIPE_RIGHT, SWIPE_FAR, HANDS_LIGHT, LOVE_LEVEL, RPM_LEVEL, POLICE_LEVEL, HANDS_LEVEL, HAPTICS, HAPTICS_STRENGTH, HAPTICS_STEPS, HAPTICS_FIGHTS, HAPTICS_SHOTS, HAPTICS_HANDLING, HAPTICS_EXPLOSIONS, HAPTICS_ENGINES, HAPTICS_ROAD, HAPTICS_CRASHES, HAPTICS_DOORS, HAPTICS_WATER, HAPTICS_WEATHER, HAPTICS_PARACHUTE, HAPTICS_PHONE, HAPTICS_OTHER, HAPTICS_RUMBLE, HAPTICS_FEEL, GUNS, HAPTICS_RAIN, HAPTICS_FOOTSTEPS, HAPTICS_SNOW, HAPTICS_CRUNCH, HAPTICS_PRIORITY, FELT_1, FELT_2, FELT_3, FELT_4, FELT_5, FELT_6, FELT_7, FELT_8, FELT_9, HAPTICS_CLOSED, HAPTICS_OPEN, HAPTICS_FALLS, HAPTICS_JUMPS, HAPTICS_MENUS, HAPTICS_JOG, HAPTICS_SPRINT, HAPTICS_HANDS, CARS, BIKES, BOATS, AIRCRAFT];
         let sorted = |mut v: Vec<usize>| { v.sort(); v };
@@ -2324,6 +2344,7 @@ mod tests {
     /// New in 0.3.0 and off by default: an update changes nothing, as an older ini has neither of the two.
     #[test]
     fn an_older_ini_leaves_the_haptics_off() {
+        let _test_lock = crate::test_lock();
         let now = || (haptics(), haptics_strength(), needs(HAPTICS_STRENGTH));
         let own = || (0..crate::haptics::KINDS).map(kind_of).chain([HAPTICS_RUMBLE, HAPTICS_RAIN, HAPTICS_SNOW, HAPTICS_CRUNCH, HAPTICS_HANDS]);
         reset();

@@ -101,6 +101,7 @@ mod tests {
 
     #[test]
     fn a_puddle_is_where_the_map_has_it() {
+        let _test_lock = crate::test_lock();
         // One wet cell: the 10th from the west, the 5th from the north. The map is 64 m wide around 100, 200.
         let cell = |i: usize| (i < SIDE * SIDE).then(|| if i == 10 + SIDE * 5 { 255 } else { 0 });
         let of = |x: f32, y: f32| on_map([x, y], [100.0, 200.0], [64.0, 64.0], cell);
@@ -113,6 +114,7 @@ mod tests {
 
     #[test]
     fn water_is_told_by_any_of_three() {
+        let _test_lock = crate::test_lock();
         assert!(!is_wet(None, 0.0, None) && !is_wet(Some(0.5), 0.0, Some((3, 0x800))) && !is_wet(None, f32::NAN, None));
         assert!(is_wet(Some(0.7), 0.0, None) && is_wet(None, 0.02, None) && is_wet(None, 0.0, Some((7, 0x200))));
     }

@@ -1096,6 +1096,7 @@ mod tests {
     /// A helicopter: R2 on the ground, off it, higher, and down again.
     #[test]
     fn a_helicopter_takes_off_from_the_ground_only() {
+        let _test_lock = crate::test_lock();
         let mut lift = Lift { left_at: None, up_at: None, pulls: false, flew: false };
         let mut run = |steps: &[(u64, u8, u8)]| steps.iter().map(|&(ms, heli, pull)| lift.step(ms, heli, pull)).collect::<Vec<_>>();
         assert_eq!(run(&[(0, 1, 0), (100, 1, 50), (200, 1, 70), (300, 1, 45), (400, 1, 30)]), [false, false, true, true, false], "R2 from a quarter on");
@@ -1111,6 +1112,7 @@ mod tests {
 
     #[test]
     fn a_helicopter_on_the_ground() {
+        let _test_lock = crate::test_lock();
         let yes = Some(true);
         for (in_air, wheels, speed) in [(Some(false), None, 0.0), (Some(false), Some(false), 3.0), (Some(false), yes, f32::NAN), (yes, yes, 0.2), (None, yes, 0.2)] {
             assert!(stands(in_air, wheels, speed), "{in_air:?} {wheels:?} {speed}");
@@ -1123,6 +1125,7 @@ mod tests {
     /// From an in-game log: a newly spawned helicopter, reported as in the air by the title.
     #[test]
     fn a_helicopter_not_flown_yet_stands_while_it_is_still() {
+        let _test_lock = crate::test_lock();
         let mut g = Ground { which: [0; 2], told: false };
         let (air, down) = (Some(true), Some(false));
         let mut run = |which: u64, steps: &[(Option<bool>, f32)]| steps.iter().map(|&(in_air, speed)| g.step([which, 1], false, in_air, Some(false), speed)).collect::<Vec<_>>();
@@ -1141,6 +1144,7 @@ mod tests {
     /// A bicycle: from the first push to 30 km/h, up a hill, and to a stop.
     #[test]
     fn the_pedals_go_lighter_as_it_rolls() {
+        let _test_lock = crate::test_lock();
         let mut was = 0;
         let mut run = |speeds: &[f32]| speeds.iter().map(|&v| { was = steps(was, v); was }).collect::<Vec<_>>();
         assert_eq!(run(&[0.0, 1.9, 2.0, 1.5, 3.9, 4.1, 5.9, 6.0, 8.5]), [0, 0, 1, 1, 1, 2, 2, 3, 3]);
@@ -1150,6 +1154,7 @@ mod tests {
 
     #[test]
     fn a_refuel_scene_starts_only_as_he_gets_out() {
+        let _test_lock = crate::test_lock();
         assert!(just_out(1000, 1000) && just_out(1000, 3000), "at once, and up to two seconds after");
         assert!(!just_out(1000, 3001), "later: the gym's machines");
         assert!(!just_out(0, 500), "in the car, or never seen getting out");
@@ -1157,6 +1162,7 @@ mod tests {
 
     #[test]
     fn the_stations_menu_has_the_pedals_until_the_game_takes_them_again() {
+        let _test_lock = crate::test_lock();
         // The title's controls known: they decide. (had, stands, looks disabled, ignored, answers)
         assert!(!menu_now(false, true, Some(1), false, false), "one look: not yet");
         assert!(menu_now(false, true, Some(2), false, false), "two looks disabled: the menu, no pull needed");
@@ -1172,6 +1178,7 @@ mod tests {
 
     #[test]
     fn a_gear_change_only_between_two_known_gears() {
+        let _test_lock = crate::test_lock();
         note_gear(-1);
         note_gear(2);
         assert_eq!(shift(), None, "the first gear seen");
@@ -1184,6 +1191,7 @@ mod tests {
 
     #[test]
     fn a_shift_lets_go_snaps_and_buzzes_then_ends() {
+        let _test_lock = crate::test_lock();
         let mut s = Shift::default();
         assert_eq!(s.phase(0), None);
         s.start(1000, true);
@@ -1199,6 +1207,7 @@ mod tests {
 
     #[test]
     fn a_damaged_engine_coughs_the_more_often_the_worse_it_is() {
+        let _test_lock = crate::test_lock();
         let count = |health: f32, rate: u8| {
             let mut c = Cough::default();
             let mut n = 0;
@@ -1226,6 +1235,7 @@ mod tests {
 
     #[test]
     fn the_limit_buzzes_once_where_the_speed_levels_off() {
+        let _test_lock = crate::test_lock();
         let top = 55.2;
         // Rising at full gas: nothing, then level at 92%: a pulse, then quiet.
         let mut l = Limit::default();
@@ -1252,6 +1262,7 @@ mod tests {
 
     #[test]
     fn a_flight_ends_in_one_landing() {
+        let _test_lock = crate::test_lock();
         let mut a = Air::default();
         assert_eq!(a.step(Some(true), 0), (false, false));
         assert_eq!(a.step(Some(false), 100), (false, false), "a moment off: not yet flying");
@@ -1270,6 +1281,7 @@ mod tests {
 
     #[test]
     fn heavy_ones_are_known_and_sorted() {
+        let _test_lock = crate::test_lock();
         assert!(HEAVY.is_sorted());
         // The hauler (Trucks) and the coach (Bus) are; an ordinary car is not.
         assert!(HEAVY.binary_search(&0xA2D9_8D0B_FF75_BABB).is_ok() && HEAVY.binary_search(&0x49BC_B0CD_2D5C_EE43).is_ok());
@@ -1279,6 +1291,7 @@ mod tests {
 
     #[test]
     fn models_are_known_by_their_id() {
+        let _test_lock = crate::test_lock();
         for list in [&MOTORCYCLES[..], &BICYCLES[..], &BOATS[..], &PLANES[..], &HELICOPTERS[..], &VEHICLES[..]] {
             assert!(list.is_sorted());
         }
@@ -1305,6 +1318,7 @@ mod tests {
 
     #[test]
     fn the_first_pull_starts_a_plane() {
+        let _test_lock = crate::test_lock();
         let of = |switch: bool, steps: &[(u64, u8, f32)]| {
             let mut a = AirStart { waits: true, pulled: None };
             steps.iter().map(|&(at, pull, speed)| a.step(at, pull, speed, switch)).collect::<Vec<_>>()
@@ -1320,6 +1334,7 @@ mod tests {
 
     #[test]
     fn only_a_hard_start_is_a_launch() {
+        let _test_lock = crate::test_lock();
         let mut l = Launch { hard: false, fast: false };
         let steps = [(100, 0.0), (210, 0.0), (190, 5.0), (255, 9.0), (255, 11.0), (255, 6.0), (255, 3.0), (170, 3.0), (255, f32::NAN)];
         assert_eq!(steps.map(|(p, s)| l.step(p, s, false).1), [false, true, true, true, false, false, true, false, false]);
@@ -1330,6 +1345,7 @@ mod tests {
 
     #[test]
     fn backwards_is_believed_only_after_forwards() {
+        let _test_lock = crate::test_lock();
         let mut a = Along { works: false, wrong: false, proven: false };
         assert_eq!([a.step(0.0, 0.0), a.step(1.0, -1.0)], [Rolls::Unknown; 2], "the native may not answer");
         assert_eq!([a.step(7.0, 6.8), a.step(0.1, 0.1), a.step(1.5, -1.4), a.step(1.0, 0.9)], [Rolls::Forward, Rolls::Back, Rolls::Back, Rolls::Forward]);

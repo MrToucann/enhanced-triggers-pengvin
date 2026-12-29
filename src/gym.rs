@@ -750,6 +750,7 @@ mod tests {
 
     #[test]
     fn sets_from_his_log_get_harder() {
+        let _test_lock = crate::test_lock();
         let bench = levels(Kind::Lift, &[1.7, 1.8, 2.0, 2.1, 2.1, 3.1, 2.4, 3.5]);
         let legs = levels(Kind::Lift, &[1.7, 1.9, 1.8, 1.9, 1.8, 1.9, 1.9, 2.0, 2.1, 2.2, 2.2, 2.5]);
         let dips = levels(Kind::Lift, &[1.6, 1.3, 1.4, 1.3, 1.3, 1.3, 1.3, 1.3, 1.5, 1.2, 1.3, 1.4, 1.3]);
@@ -770,6 +771,7 @@ mod tests {
 
     #[test]
     fn a_set_ends_and_the_next_starts_light() {
+        let _test_lock = crate::test_lock();
         let mut set = Set::NEW;
         for (at, pulls) in [(100, [255; 2]), (2100, [0; 2]), (3000, [255; 2]), (7000, [0; 2])] {
             set.step(at, Some(Kind::Lift), pulls, None, false);
@@ -785,6 +787,7 @@ mod tests {
 
     #[test]
     fn a_kettlebell_is_heavy_from_the_first_on() {
+        let _test_lock = crate::test_lock();
         let bell = Some(Kind::Kettlebell);
         let mut set = Set::NEW;
         // Pulled as early as possible, all counted by the game: triggers released for 0.1 to 0.3 s.
@@ -799,6 +802,7 @@ mod tests {
 
     #[test]
     fn a_kettlebell_the_title_calls_a_weight_is_one() {
+        let _test_lock = crate::test_lock();
         let swing = |far: f32| {
             let mut set = Set::NEW;
             let (mut at, mut shown) = (1000, Vec::new());
@@ -834,6 +838,7 @@ mod tests {
 
     #[test]
     fn a_kettlebell_is_lighter_the_higher_it_is_pressed() {
+        let _test_lock = crate::test_lock();
         let bell = Some(Kind::Kettlebell);
         let mut set = Set::NEW;
         let mut at = 1000;
@@ -856,6 +861,7 @@ mod tests {
 
     #[test]
     fn cross_makes_it_harder_and_quiets_the_shaking() {
+        let _test_lock = crate::test_lock();
         let mut set = Set::NEW;
         let mut at = 1000;
         let mut step = |ms: u64, pull: u8, cross: bool| {
@@ -886,6 +892,7 @@ mod tests {
 
     #[test]
     fn the_pace_tells_the_load() {
+        let _test_lock = crate::test_lock();
         // From an in-game log: 60, 140, then 60 again, the last of it with cross pressed.
         let levels = |all: &[u64]| all.iter().map(|&ms| by_pace(0.48, ms) as u8).collect::<Vec<_>>();
         assert_eq!(levels(&[406, 406, 344, 406, 437, 485]), [1, 1, 0, 1, 1, 2]);
@@ -894,6 +901,7 @@ mod tests {
 
     #[test]
     fn it_stops_shaking_once_the_weight_is_up() {
+        let _test_lock = crate::test_lock();
         let mut set = Set::NEW;
         let mut at = 1000;
         let mut step = |ms: u64, pull: u8, z: f32, cross: bool| {
@@ -913,6 +921,7 @@ mod tests {
 
     #[test]
     fn a_dropped_weight_jolts_once_as_it_lands() {
+        let _test_lock = crate::test_lock();
         // Metres per 50 ms on the way down, and when the triggers are free.
         let lands = |speed: f32, free: u64| {
             let mut down = Down { since: 0, free: None, last: None, fastest: 0.0, landed: false, limit: DROPPED };
@@ -934,6 +943,7 @@ mod tests {
 
     #[test]
     fn the_qte_shakes_without_cross_while_the_weight_creeps_up() {
+        let _test_lock = crate::test_lock();
         // Two sets logged in 0.1.124: the QTE without cross, then with it (the cross input is omitted here:
         // the movement alone must identify the QTE), after one and after three lifted repetitions.
         for set in [&[(LIFTED, 1.0), (QTE, 1.0), (QTE_CROSS, 1.0)][..], &SECOND.map(|w| (w, 1.0))] {
@@ -946,6 +956,7 @@ mod tests {
 
     #[test]
     fn the_qte_shakes_as_it_begins_to_creep() {
+        let _test_lock = crate::test_lock();
         // Sets logged in 0.1.127: every QTE is detected from its first quarter second on, however slowly the
         // weight rises; lifted repetitions, including the slower ones, are never detected as the QTE.
         let third = shaken(&THIRD.map(|w| (w, 1.0)));
@@ -956,6 +967,7 @@ mod tests {
 
     #[test]
     fn after_a_short_first_one_the_qte_is_told_by_the_stamina() {
+        let _test_lock = crate::test_lock();
         // Set logged in 0.1.128: the first repetition only 11 cm, then the QTE (stamina 10%/s), then one with
         // an equally slow start but the stamina rate of a lifted repetition (2%/s).
         let mut set = Set::NEW;
@@ -994,6 +1006,7 @@ mod tests {
 
     #[test]
     fn mashing_cross_in_the_qte_quiets_it_until_he_stops() {
+        let _test_lock = crate::test_lock();
         // The QTE with cross from the second logged set: detected 0.2 s after it began to move (0.7 s),
         // cross pressed at 0.8 and 0.95 s, for 40 ms each.
         let mut set = Set::NEW;
@@ -1022,6 +1035,7 @@ mod tests {
 
     #[test]
     fn a_set_he_lifts_does_not_shake_however_tired() {
+        let _test_lock = crate::test_lock();
         let tired = [1.0, 1.15, 1.3, 1.45, 1.6, 1.7].map(|by| (LIFTED, by));
         assert!(shaken(&tired).iter().all(|&s| s == (0, 0, false)), "{:?}", shaken(&tired));
         // The slower lifted repetitions, slowed down further: at most "too long" at the very end, never the QTE.
@@ -1031,6 +1045,7 @@ mod tests {
 
     #[test]
     fn at_the_heaviest_the_qte_shakes_from_the_second_on() {
+        let _test_lock = crate::test_lock();
         // Every repetition is the QTE (maximum weight on the bench): the first one has no reference.
         let all = shaken(&[(QTE, 1.0), (QTE, 1.0), (QTE_CROSS, 1.0), (QTE, 1.2), (SECOND[3], 1.0)]);
         assert!(all[0] == (0, 0, false) && all[1..].iter().all(|&(ms, from, qte)| qte && ms >= 700 && from <= 25), "{all:?}");
@@ -1038,6 +1053,7 @@ mod tests {
 
     #[test]
     fn a_shaky_hand_changes_nothing() {
+        let _test_lock = crate::test_lock();
         // A centimetre either way in each frame, as a hand in the title may go.
         let mut seed = 7u32;
         let mut jitter = |cm: f32| {
@@ -1131,6 +1147,7 @@ mod tests {
 
     #[test]
     fn a_weight_that_takes_too_long_shakes_without_cross() {
+        let _test_lock = crate::test_lock();
         let shakes = |ms: u64| {
             let mut set = Set::NEW;
             (set.kind, set.far) = (Some(Kind::Lift), 0.47);
@@ -1146,6 +1163,7 @@ mod tests {
 
     #[test]
     fn stuck_near_the_top_it_shakes_until_it_is_there() {
+        let _test_lock = crate::test_lock();
         let mut set = Set::NEW;
         (set.kind, set.far) = (Some(Kind::Lift), 0.58);
         // To 88% in a second, then stuck, hardly moving, for one, then there.
@@ -1158,6 +1176,7 @@ mod tests {
 
     #[test]
     fn a_shorter_way_than_the_first_ends_the_shaking_too() {
+        let _test_lock = crate::test_lock();
         // Hip thrusts from an in-game log: 0.34 m, then 0.28 m each in about 2 s, held at the top.
         let mut set = Set::NEW;
         let mut at = 1000;
@@ -1181,6 +1200,7 @@ mod tests {
 
     #[test]
     fn the_second_repetition_puts_the_first_right() {
+        let _test_lock = crate::test_lock();
         // Hip thrusts measured in game: 0.34 m in 719 ms, then 0.27 m in 437 ms.
         let mut set = Set::NEW;
         let mut at = 1000;
@@ -1202,6 +1222,7 @@ mod tests {
 
     #[test]
     fn leg_machines_go_by_the_feet() {
+        let _test_lock = crate::test_lock();
         // One slow repetition and one let go at once; the other limb stays.
         let dropped = |hand: f32, foot: f32| {
             let mut set = Set::NEW;
@@ -1230,6 +1251,7 @@ mod tests {
 
     #[test]
     fn arms_tremble_sooner_the_less_stamina_is_left() {
+        let _test_lock = crate::test_lock();
         assert_eq!([1.0, 0.8, 0.4, 0.1, 0.0].map(holds), [5000, 5000, 2500, 0, 0]);
         assert_eq!([1.0, 0.8, 0.6, 0.5, 0.3, 0.1, 0.0].map(|s| holds_up(s) / 100), [50, 50, 30, 10, 5, 0, 0]);
         // For how long (ms) of 6 s held: hanging, or a bar up after half a second.
@@ -1268,12 +1290,14 @@ mod tests {
 
     #[test]
     fn only_a_loss_of_health_hurts() {
+        let _test_lock = crate::test_lock();
         let health = AtomicU32::new(0);
         assert_eq!([200, 200, 180, 180, 190, 150].map(|now| hurt(&health, now)), [false, false, true, false, false, true]);
     }
 
     #[test]
     fn a_lift_never_takes_all_there_is() {
+        let _test_lock = crate::test_lock();
         let at = |kind, level| match growing(Lifting { kind, level, height: 0, struggle: false, tremble: false, gives_way: 0 }) {
             Trigger::MultiFeedback(z) => z,
             _ => unreachable!(),

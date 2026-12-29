@@ -359,6 +359,7 @@ mod tests {
 
     #[test]
     fn the_rounds_tell_the_pace() {
+        let _test_lock = crate::test_lock();
         // Any gun at any frame rate, also where a round goes in each of several frames in a row;
         // and where the flag stays on for longer than its frame, if there are enough of those.
         for fps in [12.0, 15.0, 18.0, 20.0, 22.0, 25.0, 28.0, 32.0, 45.0, 60.0, 90.0, 144.0, 240.0] {
@@ -400,6 +401,7 @@ mod tests {
     /// stays as it is while R2 is held.
     #[test]
     fn the_buzz_does_not_waver() {
+        let _test_lock = crate::test_lock();
         for (gap, fps) in [(63.5, 32.0), (59.5, 34.0), (57.0, 35.0), (97.0, 31.0), (85.0, 47.0), (63.5, 60.0), (63.2, 20.0), (75.0, 20.0), (85.7, 20.0), (63.2, 25.0), (56.0, 25.0)] {
             for even in [false, true] {
                 let mut meter = Meter::default();
@@ -417,6 +419,7 @@ mod tests {
 
     #[test]
     fn the_pace_is_known_again_and_not_from_taps() {
+        let _test_lock = crate::test_lock();
         let mut meter = Meter::default();
         // Too few rounds: as listed.
         assert_eq!(fired(&mut meter, 1, 98.0, 31.0, 1.0, 4).1, None);
@@ -443,6 +446,7 @@ mod tests {
     /// from an in-game log, 40 ms per frame.
     #[test]
     fn the_guns_time_is_its_own() {
+        let _test_lock = crate::test_lock();
         let mut clock = Clock::default();
         let mut times = [5000, u32::MAX - 100];
         let mut go = |game: u32, frame: u32, ahead: Option<u8>| {
@@ -493,6 +497,7 @@ mod tests {
     /// seen late only in the first pull; in the next ones before the buzz would come round again.
     #[test]
     fn it_is_seen_that_a_gun_has_stopped() {
+        let _test_lock = crate::test_lock();
         for fps in [20.0, 25.0, 30.0, 45.0, 60.0, 90.0, 144.0, 240.0] {
             for gap in [42.0, 53.0, 63.2, 75.0, 100.0, 120.0] {
                 let mut meter = Meter { weapon: 1, rate: Some((1000.0 / gap) as u8), ..Meter::default() };
@@ -514,6 +519,7 @@ mod tests {
     /// R2 shakes by the rounds themselves: from the second on, and never for a single one.
     #[test]
     fn a_gun_fires_on_by_its_own_rounds() {
+        let _test_lock = crate::test_lock();
         for (fps, gap) in [(28.0f32, 55u32), (60.0, 63), (144.0, 100)] {
             for (mode, some) in [(None, true), (Some(3), true), (Some(1), false)] {
                 let mut meter = Meter::default();
@@ -537,6 +543,7 @@ mod tests {
 
     #[test]
     fn a_weapon_goes_by_its_own_rounds_or_the_list() {
+        let _test_lock = crate::test_lock();
         assert_eq!(AUTOMATIC.map(|w| w.1).iter().filter(|&&r| !(4..=16).contains(&r)).count(), 0);
         let [hind, k17] = [0x01B4_2DD9, crate::trigger::K17];
         RATE.store(u64::from(hind) << 8 | 8, Relaxed);

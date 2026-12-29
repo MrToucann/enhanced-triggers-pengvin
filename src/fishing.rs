@@ -303,6 +303,7 @@ mod tests {
     /// A cast, a strike and the reeling, as in an in-game log.
     #[test]
     fn a_cast_a_bite_and_a_strike() {
+        let _test_lock = crate::test_lock();
         let off = Trigger::Off;
         let mut l = Line::NEW;
         assert_eq!(l.hold(10_000, see(off, [255, 0])), [GRIP, Trigger::MultiFeedback(BACK)]);
@@ -331,6 +332,7 @@ mod tests {
     /// The places in the title, in a copy of nothing else.
     #[test]
     fn a_haptic_sound_is_heard() {
+        let _test_lock = crate::test_lock();
         let mut image = vec![0u8; 0xAA3_7000];
         let mut groups = vec![0u8; 4 * 0x820];
         let mut manager = vec![0u8; 0x20];
@@ -350,6 +352,7 @@ mod tests {
     /// The vibration off, 17:23:48 in the log: the sound of one tug lasts.
     #[test]
     fn one_long_tug_is_no_bite() {
+        let _test_lock = crate::test_lock();
         let mut b = Bites { since: 1, first: 0, second: 0, last: 0 };
         for at in (14_000..14_190).step_by(5) {
             b = b.step(at, true);
@@ -369,6 +372,7 @@ mod tests {
 
     #[test]
     fn circle_cuts_the_line_and_the_rod_is_ready_again() {
+        let _test_lock = crate::test_lock();
         let off = Trigger::Off;
         for title in [off, STRIKE] {
             let mut l = Line { phase: Phase::Reel(0), ..Line::NEW };

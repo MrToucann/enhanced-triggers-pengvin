@@ -497,25 +497,27 @@ fn controller_layout(map: &ChannelMap) -> bool {
 }
 
 unsafe extern "C" fn sink_info(_: *mut c_void, info: *const SinkInfo, end: c_int, data: *mut c_void) {
-    if end != 0 || info.is_null() {
-        return;
-    }
-    // SAFETY: the info is lent for this call; `data` is the caller's `Seek`.
-    let (info, seek) = unsafe { (&*info, &mut *data.cast::<Seek<'_>>()) };
-    if info.name.is_null() || info.proplist.is_null() || info.sample_spec.channels != 4 || !controller_layout(&info.channel_map) {
-        return;
-    }
-    let card = [c"alsa.card", c"api.alsa.pcm.card"].into_iter().find_map(|key| {
-        // SAFETY: the property list and its strings live for this call.
-        let value = unsafe { (seek.api.pa_proplist_gets)(info.proplist, key.as_ptr()) };
-        // SAFETY: not null, so a NUL-terminated string.
-        (!value.is_null()).then(|| unsafe { CStr::from_ptr(value) }.to_str().ok()?.parse::<u32>().ok())?
-    });
-    if card == Some(seek.card) && seek.sink.is_none() {
-        // SAFETY: not null (above).
-        let name = unsafe { CStr::from_ptr(info.name) }.to_owned();
-        seek.sink = Some(Sink { name, index: info.index, map: info.channel_map });
-    }
+    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        if end != 0 || info.is_null() || data.is_null() {
+            return;
+        }
+        // SAFETY: the info is lent for this call; `data` is the caller's `Seek`.
+        let (info, seek) = unsafe { (&*info, &mut *data.cast::<Seek<'_>>()) };
+        if info.name.is_null() || info.proplist.is_null() || info.sample_spec.channels != 4 || !controller_layout(&info.channel_map) {
+            return;
+        }
+        let card = [c"alsa.card", c"api.alsa.pcm.card"].into_iter().find_map(|key| {
+            // SAFETY: the property list and its strings live for this call.
+            let value = unsafe { (seek.api.pa_proplist_gets)(info.proplist, key.as_ptr()) };
+            // SAFETY: not null, so a NUL-terminated string.
+            (!value.is_null()).then(|| unsafe { CStr::from_ptr(value) }.to_str().ok()?.parse::<u32>().ok())?
+        });
+        if card == Some(seek.card) && seek.sink.is_none() {
+            // SAFETY: not null (above).
+            let name = unsafe { CStr::from_ptr(info.name) }.to_owned();
+            seek.sink = Some(Sink { name, index: info.index, map: info.channel_map });
+        }
+    }));
 }
 
 struct Count {
@@ -525,14 +527,16 @@ struct Count {
 }
 
 unsafe extern "C" fn input_info(_: *mut c_void, info: *const InputInfo, end: c_int, data: *mut c_void) {
-    if end != 0 || info.is_null() {
-        return;
-    }
-    // SAFETY: the info is lent for this call; `data` is the caller's `Count`.
-    let (info, count) = unsafe { (&*info, &mut *data.cast::<Count>()) };
-    if info.sink == count.sink && info.index != count.own && info.corked == 0 {
-        count.n += 1;
-    }
+    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        if end != 0 || info.is_null() || data.is_null() {
+            return;
+        }
+        // SAFETY: the info is lent for this call; `data` is the caller's `Count`.
+        let (info, count) = unsafe { (&*info, &mut *data.cast::<Count>()) };
+        if info.sink == count.sink && info.index != count.own && info.corked == 0 {
+            count.n += 1;
+        }
+    }));
 }
 
 #[cfg(test)]

@@ -128,15 +128,15 @@ pub(crate) fn asked() -> [f32; 2] {
 /// How it goes, for the menu.
 pub(crate) fn note() -> Option<&'static str> {
     if is(Is::Plays) {
-        Some(if LOW.load(Relaxed) { "The controller's volume in Windows is low: turn it up for stronger haptics." } else { "Playing." })
+        Some(if LOW.load(Relaxed) { "The controller's system volume is low: turn it up for stronger haptics." } else { "Playing." })
     } else if is(Is::NoOutput) {
         Some("No sound output of the controller found. It needs the USB cable.")
     } else if is(Is::TwoChannels) {
-        Some("The controller has two channels in Windows: set it to four (quadraphonic).")
+        Some("The controller has two channels: set it to four (quadraphonic) in your audio mixer.")
     } else if is(Is::Launcher) {
         Some("Your launcher plays the haptics itself: this mod stays silent.")
     } else if is(Is::Muted) {
-        Some("The controller is muted in Windows: turn its volume up for the haptics.")
+        Some("The controller is muted: turn its system volume up for the haptics.")
     } else {
         None
     }
@@ -165,19 +165,21 @@ unsafe fn channels<'a>(mixer: usize) -> Option<[&'a [f32; FRAME]; 2]> {
 
 /// The title's mixer has done a frame.
 unsafe extern "win64" fn frame(mixer: usize) {
-    let _inside = crate::unload::Inside::enter();
-    if LISTENS.load(Relaxed) && !crate::unload::gone() {
-        let _timed = Timed::start(Site::Mixer);
-        // SAFETY: this is that thread, and its mixer.
-        if let Some([left, right]) = unsafe { channels(mixer) } {
-            RING.push(left, right);
-            let loud = left.iter().chain(right).fold(0.0f32, |l, s| l.max(s.abs()));
-            LOUDEST.fetch_max(loud.to_bits(), Relaxed);
+    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let _inside = crate::unload::Inside::enter();
+        if LISTENS.load(Relaxed) && !crate::unload::gone() {
+            let _timed = Timed::start(Site::Mixer);
+            // SAFETY: this is that thread, and its mixer.
+            if let Some([left, right]) = unsafe { channels(mixer) } {
+                RING.push(left, right);
+                let loud = left.iter().chain(right).fold(0.0f32, |l, s| l.max(s.abs()));
+                LOUDEST.fetch_max(loud.to_bits(), Relaxed);
+            }
+            order::frame();
         }
-        order::frame();
-    }
-    // SAFETY: what the call led to.
-    unsafe { std::mem::transmute::<usize, FrameFn>(FRAME_WAS.load(Acquire))(mixer) }
+        // SAFETY: what the call led to.
+        unsafe { std::mem::transmute::<usize, FrameFn>(FRAME_WAS.load(Acquire))(mixer) }
+    }));
 }
 
 /// Puts [`frame`] in the place of that call. Whether it was still the title's own.
@@ -657,6 +659,7 @@ mod tests {
 
     #[test]
     fn each_frame_is_taken_and_the_title_goes_on() {
+        let _test_lock = crate::test_lock();
         let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
         let mut sound = [[0.0; FRAME]; 2];
         (sound[0][3], sound[1][255]) = (-1.5, 0.25);
@@ -701,6 +704,7 @@ mod tests {
 
     #[test]
     fn only_its_own_group_with_two_channels_is_taken() {
+        let _test_lock = crate::test_lock();
         let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
         let mut image = Image::new([[0.5; FRAME], [-0.25; FRAME]]);
         BASE.store(image.base, Relaxed);
@@ -725,6 +729,7 @@ mod tests {
 
     #[test]
     fn the_menu_is_told_how_it_goes() {
+        let _test_lock = crate::test_lock();
         let texts = [Is::Off, Is::Looks, Is::Plays, Is::NoOutput, Is::TwoChannels, Is::Launcher, Is::Muted, Is::NotHere].map(|what| {
             now_is(what);
             assert_eq!(plays(), what == Is::Plays);

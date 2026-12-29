@@ -645,6 +645,7 @@ mod tests {
 
     #[test]
     fn each_direction_is_told() {
+        let _test_lock = crate::test_lock();
         let mut p = Pad::new(BUTTONS);
         for (to, dir) in [((960, 100), Dir::Up), ((960, 980), Dir::Down), ((300, 540), Dir::Left), ((1700, 540), Dir::Right), ((1100, 100), Dir::Up), ((300, 700), Dir::Left), ((590, 980), Dir::Down)] {
             p.go((960, 540), to, 120);
@@ -657,6 +658,7 @@ mod tests {
 
     #[test]
     fn a_swipe_is_quick_far_and_straight() {
+        let _test_lock = crate::test_lock();
         let mut p = Pad::new(BUTTONS);
         // Not far enough: told as none; a tap is not even that.
         p.go((960, 540), (960, 240), 100);
@@ -692,6 +694,7 @@ mod tests {
 
     #[test]
     fn once_for_each_touch() {
+        let _test_lock = crate::test_lock();
         let mut p = Pad::new(BUTTONS);
         p.go((200, 540), (1700, 540), 200);
         p.go((1700, 540), (200, 540), 200);
@@ -706,6 +709,7 @@ mod tests {
     /// For a moment, or as long as the finger stays.
     #[test]
     fn its_button_is_held_as_long_as_the_finger_stays() {
+        let _test_lock = crate::test_lock();
         let mut p = Pad::new(BUTTONS);
         p.go((960, 540), (960, 100), 100);
         p.lift(500);
@@ -726,6 +730,7 @@ mod tests {
 
     #[test]
     fn a_combination_is_held_first() {
+        let _test_lock = crate::test_lock();
         let mut p = Pad::new([W, button(L3 | R3), Act::Off, Act::Off]);
         p.go((960, 540), (960, 100), 60);
         p.lift(1000);
@@ -752,6 +757,7 @@ mod tests {
 
     #[test]
     fn what_is_no_swipe_is_left_to_the_layer() {
+        let _test_lock = crate::test_lock();
         let two = |p: &mut Pad, x: i32| {
             let (id, ms) = (p.id, p.ms);
             p.report(7, [Some(Finger { id, x, y: 540 }), Some(Finger { id: id + 1, x: x + 300, y: 540 })], false);
@@ -801,6 +807,7 @@ mod tests {
 
     #[test]
     fn another_pad_or_none_for_a_while() {
+        let _test_lock = crate::test_lock();
         let mut p = Pad::new(BUTTONS);
         p.go((300, 540), (400, 540), 20);
         // Another pad's reports in between, no finger there: they change nothing.
@@ -826,6 +833,7 @@ mod tests {
 
     #[test]
     fn the_fingers_are_read_as_linux_reads_them() {
+        let _test_lock = crate::test_lock();
         forget_fingers();
         // Down in the corner at the bottom right (1919, 1079); and lifted.
         assert_eq!(finger(&[0x05, 0x7F, 0x77, 0x43]), Some(Finger { id: 5, x: 1919, y: 1079 }));
@@ -871,6 +879,7 @@ mod tests {
 
     #[test]
     fn what_the_ini_can_say() {
+        let _test_lock = crate::test_lock();
         for (name, does) in OFFERED {
             assert_eq!((act(name), Act::unpack(does.pack())), (Some(does), does), "{name}");
         }
@@ -906,6 +915,7 @@ mod tests {
 
     #[test]
     fn a_key_goes_down_and_up() {
+        let _test_lock = crate::test_lock();
         let mut k = Keys { done: 0, down: None };
         let mut sent = Vec::new();
         let mut run = |k: &mut Keys, from: u64, to: u64, key: u64, held: &dyn Fn(u64) -> bool, front: bool| {

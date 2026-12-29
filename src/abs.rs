@@ -353,6 +353,7 @@ mod tests {
 
     #[test]
     fn it_pulses_while_a_wheel_is_about_to_lock() {
+        let _test_lock = crate::test_lock();
         let mut b = Brakes::default();
         cruise(&mut b, 1000);
         // Gently: the wheels keep up.
@@ -370,6 +371,7 @@ mod tests {
 
     #[test]
     fn the_pulse_goes_on_while_a_wheel_is_let_go_and_caught_again() {
+        let _test_lock = crate::test_lock();
         let mut b = Brakes::default();
         cruise(&mut b, 1000);
         // The title's own ABS, if it has one: ten times a second.
@@ -382,6 +384,7 @@ mod tests {
 
     #[test]
     fn how_fast_it_slows_tells_too() {
+        let _test_lock = crate::test_lock();
         // No wheels read.
         let run = |by: f32, l2: u8| {
             let mut b = Brakes::default();
@@ -397,6 +400,7 @@ mod tests {
 
     #[test]
     fn a_wheel_that_never_rolled_with_the_car_is_not_believed() {
+        let _test_lock = crate::test_lock();
         let mut b = Brakes::default();
         // The last one is gone, or not a wheel at all.
         assert!(drive(&mut b, 1000, 2000, |_| (25.0, [25.0, 25.0, 25.0, 0.0], 0, false)).is_empty());
@@ -415,6 +419,7 @@ mod tests {
 
     #[test]
     fn neither_the_handbrake_nor_a_slow_car_pulses() {
+        let _test_lock = crate::test_lock();
         let mut b = Brakes::default();
         cruise(&mut b, 1000);
         assert!(drive(&mut b, 2000, 3000, |_| (20.0, [20.0, 20.0, 0.0, 0.0], 255, true)).is_empty(), "the handbrake");
@@ -425,6 +430,7 @@ mod tests {
     /// The wheels where the notes have them: through a list, or right in the component.
     #[test]
     fn the_wheels_are_read_where_they_lie() {
+        let _test_lock = crate::test_lock();
         let states = [vec![0u64; 8], vec![0u64; 8]];
         let wheels_at: Vec<Vec<u64>> = states.iter().enumerate().map(|(i, s)| {
             let mut w = vec![0u64; 0x1300 / 8];

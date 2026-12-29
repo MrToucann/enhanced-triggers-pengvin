@@ -753,6 +753,7 @@ mod tests {
 
     #[test]
     fn each_step_of_each_gait_is_told_in_time() {
+        let _test_lock = crate::test_lock();
         let ways = [
             ("creep", CREEP), ("walk", STROLL), ("jog", RUN), ("sprint", DASH),
             ("sprint 3.4", Way { steps: 3.4, pace: 5.0, stance: 0.30, ..DASH }), ("sprint 4", Way { steps: 4.0, pace: 7.2, stance: 0.24, late: 0.5, ..DASH }),
@@ -773,6 +774,7 @@ mod tests {
     /// 200 ways to go that nobody thought of, with feet that slide over the ground as those of games do.
     #[test]
     fn strange_gaits_are_told_too() {
+        let _test_lock = crate::test_lock();
         let mut dice = Dice(4242);
         let (mut all, mut lost, mut false_ones, mut latest) = (0, 0, 0, 0.0f32);
         for k in 0..200 {
@@ -817,6 +819,7 @@ mod tests {
 
     #[test]
     fn standing_is_no_step() {
+        let _test_lock = crate::test_lock();
         for rate in RATES {
             // Weight shifts from one leg to the other, a heel leaves the ground at times, a foot moves by 5 cm.
             let shifts = |t: f32| {
@@ -832,6 +835,7 @@ mod tests {
 
     #[test]
     fn a_lift_or_a_boat_is_no_step_and_on_its_deck_he_walks() {
+        let _test_lock = crate::test_lock();
         for rate in RATES {
             // Up 20 m, with a start and a stop.
             let lift = |t: f32| 10.0 - 10.0 * (PI * ((t - 5.0) / 10.0).clamp(0.0, 1.0)).cos();
@@ -855,6 +859,7 @@ mod tests {
 
     #[test]
     fn turning_on_the_spot_is_told() {
+        let _test_lock = crate::test_lock();
         for rate in RATES {
             // Every 0.6 s one foot 0.25 m on, in 0.35 s, 6 cm high.
             let foot = |t: f32, i: usize| {
@@ -875,6 +880,7 @@ mod tests {
 
     #[test]
     fn taken_elsewhere_or_after_a_pause_nothing_is_told() {
+        let _test_lock = crate::test_lock();
         for rate in RATES {
             // Standing: 600 m away, 3 m away, and back.
             let (_, told, _) = film(rate, 12.0, 0.002, 6, false, |t| {
@@ -899,6 +905,7 @@ mod tests {
 
     #[test]
     fn he_starts_and_stops() {
+        let _test_lock = crate::test_lock();
         for rate in RATES {
             // Stands, walks for 5 s, stands: none after the last foot is down.
             let (from, to) = (3.0 / 1.8 + 0.1, 3.0 / 1.8 + 5.1);
@@ -914,6 +921,7 @@ mod tests {
 
     #[test]
     fn the_faster_the_harder() {
+        let _test_lock = crate::test_lock();
         assert_eq!(felt(1.5, 0.8, true).0, Gait::Sneak);
         let usual = |pace: f32| felt(pace, 0.35 + 0.3 * pace, false);
         assert_eq!([1.4, 3.1, 6.5].map(|p| usual(p).0), [Gait::Walk, Gait::Jog, Gait::Sprint]);
@@ -962,6 +970,7 @@ mod tests {
     /// One test: the made-up game is one for all.
     #[test]
     fn asked_of_the_game() {
+        let _test_lock = crate::test_lock();
         let _one = crate::haptics::feet::tests::one();
         let (told, watch, asks) = played(RUN, &[], &[]);
         let (missed, wrong, late) = judge(&RUN.touches(20.5), &told, 1.5, 19.5);

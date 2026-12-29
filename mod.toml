@@ -4,3 +4,4 @@ author = "kGierek (PengVIn port)"
 description = "Adaptive DualSense triggers, lights and haptics"
 library = "libenhanced_triggers.so"
 abi = "1.6"
+enabled = false
